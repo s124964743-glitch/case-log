@@ -1229,6 +1229,14 @@ function applyOCR(r){
   var hid=val('f-holderId');if(hid&&!checkTwId(hid))warns.push('身分證字號檢查碼不正確，可能有字認錯');
   var ph=val('f-phone');if(ph&&!/^09\d{8}$/.test(ph))warns.push('行動電話不是 10 碼，請核對');
   var oh=$('#ocrhint');
+  var rw=$('#ocrraw');if(rw)rw.remove();
+  if(oh&&Array.isArray(r._raw)){
+    var dv=document.createElement('details');dv.id='ocrraw';dv.className='paste';dv.style.marginTop='8px';
+    dv.innerHTML='<summary>辨識原文（讀到 '+r._raw.length+' 行）</summary><textarea readonly style="min-height:160px;font-size:13px;margin-top:8px"></textarea>';
+    dv.querySelector('textarea').value=r._raw.join('\n');
+    oh.parentNode.insertBefore(dv,oh.nextSibling);
+    if(filled<6){warns.unshift('只讀到很少內容，可能是照片太斜、太暗或手寫太潦草；請改拍正面、對焦清楚的照片，或手動輸入')}
+  }
   if(oh){
     oh.style.color=warns.length?'var(--amber)':'var(--jade)';oh.style.whiteSpace='pre-line';
     oh.textContent='已辨識並填入 '+filled+' 項（橘框＝辨識結果，紅框＝沒把握）。請逐項檢查、修改後再按右上角「儲存」。'+(warns.length?'\n⚠ '+warns.join('\n⚠ '):'');

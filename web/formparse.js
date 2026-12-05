@@ -40,7 +40,7 @@ function parseForm(data){
   var lh=find(/^權利?人$/);
   if(lh){var hv=cjk(rowText(lh,/^權利?人/).replace(/[A-Za-z0-9]/g,''),2,5);if(hv){out.holder=hv;unc.push('holder')}}
   // 身分證字號
-  var idc=(all.replace(/\n/g,'').toUpperCase().match(/[A-Z][1289]\d{8}/g)||[]);
+  var idc=(all.replace(/\n/g,'').toUpperCase().replace(/[\s-]/g,'').match(/[A-Z][1289][\dOIlSBZ]{8}/g)||[]).map(function(x){return x[0]+x.slice(1).replace(/O/g,'0').replace(/[Il]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2')});
   var idOk=idc.filter(checkTwId)[0];
   if(idOk)out.holderId=idOk;
   else{var li=find(/^身分證/);var cand=((li?rowText(li,/^身分證(字號)?/):'')||'').toUpperCase().replace(/O/g,'0').replace(/[^A-Z0-9]/g,'').match(/[A-Z]\d{9}/);if(cand){out.holderId=cand[0];unc.push('holderId')}else if(idc[0]){out.holderId=idc[0];unc.push('holderId')}}
