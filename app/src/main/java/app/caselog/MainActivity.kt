@@ -7,7 +7,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.graphics.BitmapFactory
 import android.util.Base64
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import org.json.JSONArray
+import org.json.JSONObject
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -30,6 +36,15 @@ class MainActivity : ComponentActivity() {
     private var camUri: Uri? = null
     private var pendingSave: ByteArray? = null
     private val idRe = Regex("[0-9a-f]{32}")
+    private val recognizer by lazy {
+        TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+    }
+
+    private fun ocrDone(token: String, json: String?) {
+        runOnUiThread {
+            web.evaluateJavascript("window.__ocrDone('" + token + "'," + (json ?: "null") + ")", null)
+        }
+    }
 
     private fun blobDir(): File {
         val d = File(filesDir, "blobs")
@@ -85,6 +100,49 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun delBlob(id: String) {
             if (idRe.matches(id)) File(blobDir(), id).delete()
+        }
+
+        @JavascriptInterface
+        fun ocr(token: String, b64: String) {
+            if (!Regex("[0-9a-f]{32}").matches(token)) return
+            Thread {
+                try {
+                    val bytes = Base64.decode(b64, Base64.DEFAULT)
+                    val bo = BitmapFactory.Options()
+                    bo.inJustDecodeBounds = true
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bo)
+                    var sample = 1
+                    while (maxOf(bo.outWidth, bo.outHeight) / sample > 3200) sample *= 2
+                    val bo2 = BitmapFactory.Options()
+                    bo2.inSampleSize = sample
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bo2)
+                    if (bmp == null) {
+                        ocrDone(token, null)
+                    } else {
+                        recognizer.process(InputImage.fromBitmap(bmp, 0))
+                            .addOnSuccessListener { t ->
+                                val arr = JSONArray()
+                                for (b in t.textBlocks) {
+                                    for (l in b.lines) {
+                                        val r = l.boundingBox
+                                        if (r != null) {
+                                            arr.put(
+                                                JSONObject().put("s", l.text)
+                                                    .put("x0", r.left).put("y0", r.top)
+                                                    .put("x1", r.right).put("y1", r.bottom)
+                                            )
+                                        }
+                                    }
+                                }
+                                val out = JSONObject().put("w", bmp.width).put("h", bmp.height).put("lines", arr)
+                                ocrDone(token, out.toString())
+                            }
+                            .addOnFailureListener { ocrDone(token, null) }
+                    }
+                } catch (e: Throwable) {
+                    ocrDone(token, null)
+                }
+            }.start()
         }
 
         @JavascriptInterface

@@ -711,11 +711,8 @@ function settingsHTML(){
   var st={cloud:'資料存放在這個頁面的雲端資料庫，重新整理或換手機開啟都還在。',local:'目前只能存在這個瀏覽器裡，請定期匯出備份。',stale:'雲端暫時沒有回應，現在顯示的是上次讀到的資料。',loading:'正在連線雲端資料庫…'}[dbState];
   if(window.claudeShim&&dbState==='cloud')st='資料存放在這支手機的 App 內，不會自動上傳或同步，請定期匯出備份（備份檔不含訂單照片）。';
   var h='<section class="blk"><h2>資料保存</h2><div class="panel"><p>'+st+'</p><p class="muted">目前共 '+cases.length+' 筆案件。</p></div></section>';
-  if(window.claudeShim&&window.claudeShim.keyUI){
-    var CS=window.claudeShim,curM=CS.getModel();
-    h+='<section class="blk"><h2>自動辨識設定</h2><div class="panel" style="padding:10px 0"><div class="fg"><label for="apikey">Anthropic API 金鑰</label><input id="apikey" type="password" autocomplete="off" autocapitalize="off" placeholder="'+(CS.hasKey()?'已設定（輸入新的金鑰可取代）':'sk-ant-…')+'"></div>'
-      +'<div class="fg" style="margin-top:10px"><label for="apimodel">辨識模型</label><select id="apimodel">'+CS.models.map(function(m){return '<option value="'+m[0]+'"'+(m[0]===curM?' selected':'')+'>'+m[1]+'</option>'}).join('')+'</select></div>'
-      +'<p class="muted" style="margin:10px 0 0">金鑰只存在這支手機，只會在你按「自動辨識」時，連同訂單照片送到 Anthropic；辨識費用由你的 API 帳號支付。</p></div></section>';
+  if(window.claudeShim&&window.claudeShim.localOcr){
+    h+='<section class="blk"><h2>自動辨識</h2><div class="panel"><p class="muted" style="margin:10px 0">使用手機內建的文字辨識（免費、不用網路、照片不會上傳）。印刷的欄位名稱和數字通常辨識得準；手寫的中文姓名、地址、備註比較容易認錯，橘框、紅框請逐項核對。拍照時請讓整張單子盡量填滿畫面、對焦清楚、光線均勻。</p></div></section>';
   }
   h+='<section class="blk"><h2>備份與匯入</h2><div class="panel"><div class="btnrow" style="padding:10px 0">'
     +'<button class="btn" data-action="exportjson">匯出備份（JSON）</button>'
@@ -1283,8 +1280,6 @@ function runOCR(){
     var code=e&&e.code,name=e&&e.name,msg;
     if(name==='AbortError'||code==='aborted'||code==='cancelled')msg='已停止辨識。';
     else if(code==='not_granted')msg='你沒有允許使用辨識功能，所以無法自動辨識，請手動輸入。';
-    else if(code==='no_key')msg='請先到「設定」貼上 Anthropic API 金鑰，才能自動辨識。';
-    else if(code==='bad_key')msg='API 金鑰不被接受，請到「設定」確認金鑰是否正確。';
     else if(code==='image_rejected')msg='這張圖片無法辨識，請換一張較清楚、完整的照片。';
     else if(code==='images_unavailable')msg='目前這個環境不支援圖片辨識，請手動輸入。';
     else if(code==='rate_limited')msg='辨識太頻繁，請稍等一下再按。';
@@ -1459,8 +1454,6 @@ document.addEventListener('change',function(ev){
   if(t.classList&&t.classList.contains('doc-on')){var dn=$('.doc-n[data-k="'+t.dataset.k+'"]');if(dn){if(t.checked&&!dn.value.trim())dn.value='缺';else if(!t.checked)dn.value=''}}
   if(t.classList&&t.classList.contains('tm')){var nt=normTime(t.value);if(nt===null){t.value=t.value}else{t.value=nt;var key=t.id.replace(/^f-|T$/g,'');var ae=$('#f-'+key+'A');if(nt&&ae&&!ae.value)ae.value=apOfHour(+nt.slice(0,2))}}
   if(t.classList&&t.classList.contains('rd')){var iso=rocParse(t.value);if(iso)t.value=rocOf(iso);dateHint(t)}
-  if(t.id==='apikey'&&window.claudeShim){window.claudeShim.setKey(t.value);t.value='';t.placeholder='已設定（輸入新的金鑰可取代）';toast('金鑰已儲存在這支手機')}
-  if(t.id==='apimodel'&&window.claudeShim){window.claudeShim.setModel(t.value);toast('已切換辨識模型')}
   if(t.id==='importfile'&&t.files&&t.files[0]){importFile(t.files[0]);t.value=''}
   if(t.id==='f-photo'&&t.files&&t.files[0]){setPending(t.files[0]);t.value='';if(ocrAfterPick){ocrAfterPick=false;runOCR()}}
   var row=t.closest&&t.closest('.lgrow');

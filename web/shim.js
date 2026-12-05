@@ -1,11 +1,8 @@
 /* 讓同一份頁面在 APK 裡也能運作：用手機本機儲存取代 claude.ai 的資料庫、照片、下載與辨識功能。 */
 (function(){
-var B=window.AndroidBridge,LSK='caselog.apikey',LSM='caselog.apimodel';
-var MODELS=[['claude-sonnet-5-5','Sonnet 5.5（預設，較便宜）'],['claude-opus-5-5','Opus 5.5（手寫更準，較貴）']];
+var B=window.AndroidBridge;
 function hex32(){var a=new Uint8Array(16);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}
 function b64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'')};r.onerror=function(){rej({code:'read'})};r.readAsDataURL(blob)})}
-function lsGet(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
-function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 
 /* ---- db: IndexedDB ---- */
 var docs={},subs=[],ready=null;
@@ -50,28 +47,26 @@ var dlApi={save:function(req){
   });
 }};
 
-/* ---- sample: 直接呼叫 Anthropic API（使用者自己的金鑰） ---- */
+/* ---- sample: 手機內建文字辨識（ML Kit，免費、離線）→ 本機解析訂單欄位 ---- */
+var ocrWait={};
+window.__ocrDone=function(token,data){var w=ocrWait[token];delete ocrWait[token];if(w)w(data)};
+function normalizeImage(blob){return new Promise(function(res,rej){
+  var img=new Image(),u=URL.createObjectURL(blob);
+  img.onload=function(){var sc=Math.min(1,3000/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(img.naturalWidth*sc));cv.height=Math.max(1,Math.round(img.naturalHeight*sc));cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);cv.toBlob(function(b){b?res(b):rej({code:'image_rejected'})},'image/jpeg',0.9)};
+  img.onerror=function(){URL.revokeObjectURL(u);rej({code:'image_rejected'})};
+  img.src=u;
+})}
 var sampleApi={
-  limits:function(){return Promise.resolve({images:{maxCount:5,mediaTypes:['image/jpeg','image/png','image/webp','image/gif']}})},
+  limits:function(){return Promise.resolve({images:{maxCount:1,mediaTypes:['image/jpeg','image/png','image/webp']}})},
   json:function(prompt,opts){
-    opts=opts||{};var key=lsGet(LSK).trim();
-    if(!key)return Promise.reject({code:'no_key'});
-    var imgs=[].concat(opts.images||[]),model=lsGet(LSM)||MODELS[0][0];
-    return Promise.all(imgs.map(b64)).then(function(list){
-      var content=list.map(function(s,i){return {type:'image',source:{type:'base64',media_type:imgs[i].type||'image/jpeg',data:s}}});
-      content.push({type:'text',text:prompt});
-      return fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:model,max_tokens:4096,messages:[{role:'user',content:content}]})});
-    }).then(function(r){
-      if(r.status===401||r.status===403)throw {code:'bad_key'};
-      if(r.status===429)throw {code:'rate_limited'};
-      if(!r.ok)throw {code:'failed'};
-      return r.json();
-    }).then(function(j){
-      var t=(j.content||[]).map(function(x){return x.text||''}).join('');
-      if(opts.onText)opts.onText({text:t,delta:t});
-      var m=t.match(/\{[\s\S]*\}/);if(!m)throw {code:'invalid_json'};
-      try{return JSON.parse(m[0])}catch(e){throw {code:'invalid_json'}}
-    });
+    opts=opts||{};var img=[].concat(opts.images||[])[0];
+    if(!img||!B||!B.ocr||!window.FormParse)return Promise.reject({code:'images_unavailable'});
+    return normalizeImage(img).then(b64).then(function(s){return new Promise(function(res,rej){
+      var tok=hex32(),sig=opts.signal,timer=setTimeout(function(){delete ocrWait[tok];rej({code:'failed'})},90000);
+      ocrWait[tok]=function(d){clearTimeout(timer);if(!d)rej({code:'image_rejected'});else res(d)};
+      if(sig)sig.addEventListener('abort',function(){clearTimeout(timer);delete ocrWait[tok];rej({name:'AbortError'})});
+      B.ocr(tok,s);
+    })}).then(function(d){return window.FormParse.parseForm(d)});
   }
 };
 
@@ -82,5 +77,5 @@ window.claude={use:function(name){
   if(name==='sample')return Promise.resolve(sampleApi);
   return Promise.resolve(null);
 }};
-window.claudeShim={keyUI:true,models:MODELS,hasKey:function(){return !!lsGet(LSK)},setKey:function(k){lsSet(LSK,String(k||'').trim())},getModel:function(){return lsGet(LSM)||MODELS[0][0]},setModel:function(m){lsSet(LSM,m)}};
+window.claudeShim={localOcr:true};
 })();
