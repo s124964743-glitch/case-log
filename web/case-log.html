@@ -1,0 +1,1499 @@
+<title>案件記錄簿</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap">
+<style>
+/* Layout: mobile single column. Sticky search header, month calendar, full-screen sheets for detail and edit, bottom tab bar. Detail pages read like a receipt ledger. */
+:root{
+  --bg:#EDF1EF; --surface:#FFFFFF; --surface2:#E2E9E6; --line:#CDD7D3;
+  --fg:#16262A; --muted:#566866;
+  --jade:#2A6A5D; --jade-ink:#FFFFFF; --jade-soft:#D3E7E0;
+  --amber:#9A6210; --amber-soft:#F2E2C2;
+  --red:#A5372E; --red-soft:#F5DAD6;
+  --sky:#2C5C8C; --sky-soft:#D8E5F2;
+  --scrim:#000; --scrim-ink:#fff;
+  --font-body:'Noto Sans TC','PingFang TC','Microsoft JhengHei','Heiti TC',system-ui,sans-serif;
+  --font-display:'Noto Serif TC','Songti TC','PMingLiU',serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1716; --surface:#17221F; --surface2:#1F2D2A; --line:#2B3C38;
+    --fg:#E3ECE9; --muted:#93A8A3;
+    --jade:#5DB4A0; --jade-ink:#0A1411; --jade-soft:#1E3A33;
+    --amber:#E2A851; --amber-soft:#3A2D13;
+    --red:#E27D72; --red-soft:#40201C; --sky:#86B4E0; --sky-soft:#1E3248;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1716; --surface:#17221F; --surface2:#1F2D2A; --line:#2B3C38;
+  --fg:#E3ECE9; --muted:#93A8A3;
+  --jade:#5DB4A0; --jade-ink:#0A1411; --jade-soft:#1E3A33;
+  --amber:#E2A851; --amber-soft:#3A2D13;
+  --red:#E27D72; --red-soft:#40201C; --sky:#86B4E0; --sky-soft:#1E3248;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg);
+  font-family:var(--font-body); font-size:15px; line-height:1.55;
+  padding-block:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  -webkit-tap-highlight-color:transparent;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--fg)}
+:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+.shell{max-width:560px;margin:0 auto;padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+.muted{color:var(--muted)}
+.pad{padding:6px 2px}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 8px}
+.brandrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
+.brand{font-family:var(--font-display);font-weight:700;font-size:21px;letter-spacing:.04em}
+.sync{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sync i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
+.sync.ok i{background:var(--jade)} .sync.warn i{background:var(--amber)}
+.search{position:relative}
+.search input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 44px 0 42px;font-size:16px}
+.search svg{position:absolute;left:13px;top:14px;width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round}
+.search .clr{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:transparent;font-size:20px;color:var(--muted)}
+
+/* chips */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;font-size:14px;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--jade);border-color:var(--jade);color:var(--jade-ink)}
+.chip b{font-family:var(--font-mono);font-weight:500;margin-left:4px}
+
+/* blocks */
+.blk{margin-top:18px}
+.blk h2{font-size:13px;letter-spacing:.12em;color:var(--muted);font-weight:500;margin:0 0 8px}
+.stack{display:flex;flex-direction:column;gap:10px}
+
+/* upcoming rows */
+.up{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:8px}
+.up .d{font-weight:700;font-size:15px;line-height:1.2}
+.up .d small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.up .nm{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up .sb{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up.today{border-color:var(--jade)}
+
+/* tags */
+.tag{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.t-jade{background:var(--jade-soft);color:var(--jade)}
+.t-amber{background:var(--amber-soft);color:var(--amber)}
+.t-red{background:var(--red-soft);color:var(--red)}
+.t-sky{background:var(--sky-soft);color:var(--sky)}
+.t-mute{background:var(--surface2);color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+/* case card */
+.card{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.c-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.c-name{font-family:var(--font-display);font-weight:700;font-size:18px;min-width:0;overflow-wrap:anywhere}
+.kind{font-size:12px;color:var(--muted);white-space:nowrap}
+.code{font-family:var(--font-mono);font-weight:500;letter-spacing:.03em;font-size:15px}
+.c-code{margin-top:2px}
+.c-sub,.c-price,.c-dates{font-size:13.5px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.c-dates{color:var(--fg)}
+.c-dates b{font-weight:500;color:var(--amber)} .c-dates b.bur{color:var(--jade)}
+.c-dates b.ling{color:var(--sky)}
+.c-price{font-variant-numeric:tabular-nums}
+.c-stamp{font-size:12px;color:var(--muted);margin-top:8px;font-variant-numeric:tabular-nums}
+.hist{margin:0;padding:0 0 10px;list-style:none;font-size:14px}
+.hist li{padding:7px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
+.hist li:last-child{border-bottom:0}
+.hist time{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.stampnote{font-size:13px;color:var(--muted);margin-top:6px}
+.photo{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--surface2);padding:0;overflow:hidden;cursor:zoom-in}
+.photo img{display:block;width:100%;height:auto}
+.photo.ro{cursor:default}
+.photo-miss{padding:28px 12px;text-align:center;color:var(--muted);font-size:14px}
+.lb{position:fixed;inset:0;z-index:40;background:var(--scrim);display:flex;flex-direction:column}
+.lb[hidden],.dlg[hidden]{display:none}
+.cdrow{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px;margin-bottom:8px;display:flex;flex-direction:column;gap:8px}
+.cdrow input,.cdrow select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
+.cdrow .cd-in{font-family:var(--font-mono);letter-spacing:.03em}
+.cdline{display:flex;gap:8px;align-items:center}
+.cdline select{flex:1 1 130px;min-width:0}
+.cdline .cd-price,.cdline .cd-mgmt{flex:1 1 100px;min-width:0}
+.cddel{flex:0 0 44px;height:44px;border:1px solid var(--line);background:var(--surface);border-radius:10px;color:var(--red);font-size:20px}
+.cdrow .hint{margin-top:0}
+input[readonly]{background:var(--surface2)}
+.dlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg-card{width:100%;max-width:360px;background:var(--red-soft);border:2px solid var(--red);border-radius:14px;padding:18px}
+.dlg-card h3{margin:0 0 6px;color:var(--red);font-size:18px}
+.dlg-card p{margin:0 0 16px;overflow-wrap:anywhere}
+.dlg-card .btnrow .btn{flex:1 1 120px}
+.lb-bar{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 8px) max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+.lb-bar .btn{background:transparent;border-color:var(--scrim-ink);color:var(--scrim-ink)}
+.lb-cap{flex:1;min-width:0;text-align:center;font-size:12px;color:var(--scrim-ink);opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-body{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+.lb-body img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+.lb-body.zoom{display:block}
+.lb-body.zoom img{max-width:none;max-height:none;width:250%;cursor:zoom-out}
+
+/* calendar */
+.calbar{display:flex;align-items:center;gap:8px;margin-top:14px}
+.calttl{flex:1;text-align:center;font-weight:700;font-size:17px}
+.ibtn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:22px;line-height:1}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.cal.wd div{text-align:center;font-size:12px;color:var(--muted)}
+.cell{min-height:66px;border-radius:9px;border:1px solid var(--line);background:var(--surface);padding:3px 3px 4px;display:flex;flex-direction:column;gap:2px;align-items:stretch;text-align:left;min-width:0;overflow:hidden}
+.cell.off{border:0;background:transparent;pointer-events:none}
+.cell .dn{font-size:12px;font-variant-numeric:tabular-nums;padding-left:2px}
+.cell.today .dn{color:var(--jade);font-weight:700}
+.cell.sel{border-color:var(--jade);box-shadow:inset 0 0 0 1px var(--jade)}
+.ev{font-size:10.5px;line-height:1.25;padding:1px 3px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.ev.ling{background:var(--sky-soft);color:var(--sky)}
+.ev.tmp{background:var(--amber-soft);color:var(--amber)} .ev.bur{background:var(--jade-soft);color:var(--jade)}
+.more{font-size:10.5px;color:var(--muted);padding-left:3px}
+.key{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-top:10px}
+.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.key .k1::before{background:var(--amber-soft);box-shadow:inset 0 0 0 1px var(--amber)}
+.key .k3::before{background:var(--sky-soft);box-shadow:inset 0 0 0 1px var(--sky)}
+.key .k2::before{background:var(--jade-soft);box-shadow:inset 0 0 0 1px var(--jade)}
+
+/* tab bar + fab */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.tabs-in{max-width:560px;margin:0 auto;display:flex}
+.tab{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;font-size:12px;color:var(--muted)}
+.tab svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="page"]{color:var(--jade);font-weight:700}
+.fab{position:fixed;z-index:7;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));height:50px;padding:0 20px;border:0;border-radius:25px;background:var(--jade);color:var(--jade-ink);font-weight:700;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.22);display:flex;align-items:center;gap:6px}
+
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#sheet2{z-index:30}
+.sheet-in{max-width:560px;margin:0 auto;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}
+.sbar{position:sticky;top:0;z-index:3;background:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 8px) 0 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.btn{height:42px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:500}
+.btn.pri{background:var(--jade);border-color:var(--jade);color:var(--jade-ink);font-weight:700}
+.btn.danger{color:var(--red);border-color:var(--red)}
+.btn.danger.armed{background:var(--red);color:var(--jade-ink);border-color:var(--red)}
+.btn.block{width:100%}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.btnrow .btn{flex:1 1 140px}
+
+/* detail */
+.dh{margin-top:6px}
+.dh .nm{font-family:var(--font-display);font-weight:700;font-size:26px;line-height:1.3;overflow-wrap:anywhere;margin:0}
+.dh .cd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;margin-top:6px}
+.dh .cd .code{font-size:20px}
+.dh .where{color:var(--muted);font-size:14px;margin-top:4px;overflow-wrap:anywhere}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 14px;margin-top:14px}
+.irow{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.irow:last-child{border-bottom:0}
+.irow span:first-child{color:var(--muted);white-space:nowrap}
+.irow span:last-child{text-align:right;overflow-wrap:anywhere}
+.irow b.tmp{color:var(--amber)} .irow b.bur{color:var(--jade)} .irow b.ling{color:var(--sky)}
+.ledger{margin:0;padding:0}
+.ledger div{display:flex;align-items:baseline;gap:8px;padding:6px 0}
+.ledger dt{color:var(--muted);white-space:nowrap}
+.ledger dd{margin:0;flex:1;text-align:right;font-family:var(--font-mono);font-weight:500;font-variant-numeric:tabular-nums}
+.ledger div::after{content:none}
+.ledger .lead{flex:1;border-bottom:1px dotted var(--line);transform:translateY(-4px);min-width:12px}
+.ledger dd{flex:0 0 auto}
+.ledger .tot{border-top:1px solid var(--fg);margin-top:4px;padding-top:9px}
+.ledger .tot dt,.ledger .tot dd{color:var(--fg);font-weight:700}
+.ledger .bal dd{color:var(--red)} .ledger .bal.paid dd{color:var(--jade)}
+.tgls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+.tgl{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.tgl small{color:var(--muted);font-size:12px}
+.tgl b{font-size:16px}
+.tgl.ok{background:var(--jade-soft);border-color:var(--jade)} .tgl.ok b{color:var(--jade)}
+.tgl.no{background:var(--amber-soft);border-color:var(--amber)} .tgl.no b{color:var(--amber)}
+.tgl.red{background:var(--red-soft);border-color:var(--red)} .tgl.red b{color:var(--red)}
+.notes{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 0}
+details.raw summary{padding:10px 0;color:var(--muted);cursor:pointer}
+details.raw pre{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--font-body);font-size:14px;color:var(--muted)}
+
+/* form */
+.fg{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fg label,.lbl{font-size:13px;color:var(--muted)}
+.fg input,.fg textarea,.fg select,.lgrow input,.lgrow select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:8px 12px;font-size:16px}
+.fg textarea{min-height:110px;resize:vertical;line-height:1.5}
+.grp{margin-top:20px}
+.grp h3{font-size:13px;letter-spacing:.12em;color:var(--muted);font-weight:500;margin:0 0 8px}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:42px;padding:0 12px}
+.seg button[aria-pressed="true"]{background:var(--jade);border-color:var(--jade);color:var(--jade-ink);font-weight:700}
+.hint{font-size:13.5px;color:var(--jade);min-height:20px;margin-top:6px;overflow-wrap:anywhere}
+.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.ck input{width:22px;height:22px;accent-color:var(--jade)}
+.sum{margin-top:12px}
+.paste{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);margin-top:10px}
+.paste summary{cursor:pointer;color:var(--jade);font-weight:500}
+.paste textarea{width:100%;min-height:150px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:15px}
+.lgrow{display:grid;grid-template-columns:84px 1fr 40px;gap:6px;margin-bottom:8px}
+.lgrow .lgk{grid-column:1 / 3}
+.lgrow .lgdel{grid-column:3;grid-row:1}
+.lgrow .lgt{grid-column:2}
+.lgrow button{border:1px solid var(--line);background:var(--surface);border-radius:10px;color:var(--red);font-size:18px}
+.empty{text-align:center;padding:48px 8px 20px}
+.empty h2{font-family:var(--font-display);font-size:22px;margin:0 0 8px}
+.empty p{color:var(--muted);margin:0 0 18px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:14px;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:rise .18s ease-out}@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}}
+
+.ai{outline:2px solid var(--amber);outline-offset:0;background:var(--amber-soft)!important}
+.unc{outline:2px solid var(--red);background:var(--red-soft)!important}
+.dtb{margin-top:12px}.dtb .row2{align-items:end}
+.btn.sm{min-height:36px;height:36px;grid-column:1/-1}
+.unit{display:flex;align-items:center;gap:6px}.unit input{flex:1;min-width:0;text-align:right}.unit span{font-size:15px;color:var(--muted)}
+.feegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.docp{padding:6px 12px}.docrow{display:flex;align-items:center;gap:6px}.docrow .ck{flex:1 1 auto;min-width:0}.docrow .doc-n{width:96px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:4px 10px;font-size:16px}
+.docrow .dsep{color:var(--muted)}
+.docrow.ai,.docrow .ai{outline:none}
+.docs div{padding:6px 0;font-size:15px}.docs .miss{color:var(--red);font-weight:500}
+.ph{font-size:12.5px;letter-spacing:.12em;color:var(--muted);padding:10px 0 2px}
+.lnk{border:0;background:none;color:var(--jade);text-decoration:underline;font-size:13px;padding:6px 0}
+u{text-underline-offset:3px;text-decoration-thickness:2px}
+.ev.bal{background:var(--red-soft);color:var(--red)}
+</style>
+
+<div class="shell">
+  <header class="top">
+    <div class="brandrow"><div class="brand">案件記錄簿</div><div class="sync" id="sync"><i></i><span>連線中</span></div></div>
+    <div class="search" id="searchWrap">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋 權利人／亡者／位號／禮儀社">
+      <button class="clr" id="clr" data-action="clearq" aria-label="清除搜尋" hidden>×</button>
+    </div>
+  </header>
+  <main id="main"></main>
+</div>
+
+<button class="fab" id="fab" data-action="new"><span style="font-size:22px;line-height:1">＋</span>新增案件</button>
+
+<nav class="tabs"><div class="tabs-in">
+  <button class="tab" data-action="tab" data-v="list"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>案件</button>
+  <button class="tab" data-action="tab" data-v="cal"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>行事曆</button>
+  <button class="tab" data-action="tab" data-v="set"><svg viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 17h1M10 17h9"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>備份設定</button>
+</div></nav>
+
+<div id="sheet" class="sheet" hidden></div>
+<div id="sheet2" class="sheet" hidden></div>
+<div id="lb" class="lb" hidden></div>
+<div id="dlg" class="dlg" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<script id="pure">
+var legend=[];
+var FLOORS={A:'B1福德廳',B:'2樓懷德廳',C:'3樓仁德廳',D:'5樓賢德廳',E:'6樓仰德廳',F:'7樓寶德廳',T:'8樓廣德廳'};
+var SIDES={E:'東',W:'西',S:'南',N:'北'};
+var ZL={A:10,B:11,C:12,D:13,F:15};
+var PH={H:'觀音殿1樓',G:'觀音殿2樓',M:'觀音殿3樓',R:'觀音殿5樓',T:'觀音佛寺'};
+var PS={S:'南區',N:'北區',E:'東區'};
+function zl(ch){return /\d/.test(ch)?Number(ch):ZL[ch]}
+var WD='日一二三四五六';
+var DIRS={'東':'坐東朝西','西':'坐西朝東','南':'坐南朝北','北':'坐北朝南','東南':'坐東南朝西北','西南':'坐西南朝東北','東北':'坐東北朝西南','西北':'坐西北朝東南'};
+function pad2(n){return String(n).padStart(2,'0')}
+function isoOf(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+function todayISO(){return isoOf(new Date())}
+function parseISO(s){var a=String(s).split('-').map(Number);return new Date(a[0],a[1]-1,a[2])}
+function mdOf(s){var d=parseISO(s);return (d.getMonth()+1)+'/'+d.getDate()}
+function rocOf(s){if(!s)return '';var d=parseISO(String(s).slice(0,10));if(isNaN(d))return '';return (d.getFullYear()-1911)+'.'+pad2(d.getMonth()+1)+'.'+pad2(d.getDate())}
+function rocParse(str){
+  var s=String(str||'').trim().replace(/[年月\/\-－—]/g,'.').replace(/日/g,'').replace(/[^\d.]/g,'');
+  var a=s.split('.').filter(Boolean).map(Number);
+  if(a.length!==3||a.some(isNaN))return '';
+  var y=a[0],m=a[1],d=a[2];if(y<1911)y+=1911;
+  if(m<1||m>12||d<1||d>31)return '';
+  var dt=new Date(y,m-1,d);if(dt.getMonth()!==m-1)return '';
+  return isoOf(dt);
+}
+function fmtDate(s){return s?'國曆'+rocOf(s):''}
+function normTime(s){
+  var t=String(s||'').trim().replace('：',':');if(!t)return '';
+  var m=t.match(/^(\d{1,2}):?(\d{2})$/)||t.match(/^(\d{1,2})()$/);if(!m)return null;
+  var h=+m[1],mi=m[2]===''?0:+m[2];if(h>23||mi>59)return null;
+  return pad2(h)+':'+pad2(mi);
+}
+function apOfHour(h){return h>=12?'下午':'上午'}
+function splitTime(t,ap){
+  t=String(t||'').trim();var m=t.match(/^(上午|下午|晚上|早上|中午)?\s*(\d{1,2})[:：](\d{2})$/);
+  if(m){var a0=ap||(m[1]==='早上'?'上午':m[1]==='晚上'||m[1]==='中午'?'下午':m[1])||'',h0=+m[2];if(a0==='下午'&&h0<12)h0+=12;return {ap:a0,time:pad2(h0)+':'+m[3]}}
+  var a=ap||(/上午|早上/.test(t)?'上午':/下午|晚上|中午/.test(t)?'下午':'');
+  return {ap:a,time:''};
+}
+function tmFmt(time,ap){
+  var t=String(time||'').trim(),a=ap||'';
+  var m=t.match(/^(上午|下午|晚上|早上|中午)?\s*(\d{1,2})[:：](\d{2})$/);
+  if(m){a=a||m[1]||'';var h=+m[2];if(!a)a=apOfHour(h);return a+pad2(h)+'：'+m[3]}
+  return a+t;
+}
+function fmtEv(date,time,ap){return date?fmtDate(date)+tmFmt(time,ap):''}
+function fmtDT(s){
+  if(!s)return '';
+  var str=String(s),hasT=str.indexOf('T')>=0,d=hasT?new Date(str):parseISO(str.slice(0,10));
+  if(isNaN(d))return str;
+  var dd='國曆'+(d.getFullYear()-1911)+'.'+pad2(d.getMonth()+1)+'.'+pad2(d.getDate());
+  return hasT?dd+apOfHour(d.getHours())+pad2(d.getHours())+'：'+pad2(d.getMinutes()):dd;
+}
+var FEE_ITEMS=[['tower','塔位金額'],['transfer','過戶費'],['locate','定位費'],['reissue','補發'],['entry','進塔服務費'],['mgmt','管理費'],['nameplate','名牌費'],['lotus','蓮位金額'],['towerTemp','塔位暫放金額'],['cardTemp','牌位暫放金額'],['bond','保證金'],['rice','拜飯金額'],['festival','七大節金額']];
+var DOCS=[['id','權利人身分證'],['cremation','火化證明'],['transfer','遷移證明'],['deed','權狀'],['assign','讓渡書']];
+var POS=[['塔位','塔位位置','f-pos-t','例如 EED121南'],['永久牌位','蓮位位置（永久牌位）','f-pos-l','例如 RSA008西'],['暫寄一年牌位','暫牌一年位置','f-pos-c','例如 PEA008南'],['暫寄一年塔位','暫塔一年位置','f-pos-q','例如 EED121南']];
+function docsNorm(c){var d=(c&&c.docs)||{},o={};DOCS.forEach(function(p){var x=d[p[0]]||{};o[p[0]]=[!!x.on,String(x.note||'')]});return o}
+function feeSum(f){var s=0;FEE_ITEMS.forEach(function(p){s+=num(f[p[0]])});return s}
+function wan(v){v=num(v);if(!v)return '0';return String(Number((v/10000).toFixed(4)))+'萬'}
+function feesOf(c){
+  var f={};
+  if(c&&c.fees){
+    FEE_ITEMS.forEach(function(p){f[p[0]]=num(c.fees[p[0]])});
+    f.total=num(c.fees.total);f.down=num(c.fees.down);f.balance=num(c.fees.balance);return f;
+  }
+  FEE_ITEMS.forEach(function(p){f[p[0]]=0});
+  codesOf(c).forEach(function(k){
+    var key=k.kind==='永久牌位'?'lotus':k.kind==='暫寄一年牌位'?'cardTemp':k.kind==='暫寄一年塔位'?'towerTemp':'tower';
+    f[key]+=num(k.price);
+  });
+  f.mgmt=num(c&&c.mgmt);
+  var m=moneyCalc(c||{});
+  f.total=m.total;f.down=num(c&&c.deposit);f.balance=m.balance;
+  return f;
+}
+function codesOfKind(c,kind){return codesOf(c).filter(function(k){return (k.kind||'塔位')===kind}).map(function(k){return k.code}).join(' ')}
+function relOf(c){return {dec:String((c&&c.relDec)||''),holder:String((c&&c.relHolder)||'')}}
+function checkTwId(id){
+  id=String(id||'').toUpperCase();if(!/^[A-Z][1289]\d{8}$/.test(id))return false;
+  var L='ABCDEFGHJKLMNPQRSTUVXYWZIO',n=L.indexOf(id[0])+10,s=Math.floor(n/10)+(n%10)*9;
+  var w=[8,7,6,5,4,3,2,1];for(var i=0;i<8;i++)s+=Number(id[i+1])*w[i];
+  return (s+Number(id[9]))%10===0;
+}
+function zch(n){n=Number(n);if(!(n>=1))return '';if(n<=9)return String(n);return {10:'A',11:'B',12:'C',13:'D',15:'F'}[n]||''}
+function dirSuffix(p){
+  var f=String(p.facing||'').replace(/^坐/,'').replace(/朝.*$/,'').trim();
+  if(!f&&p.paren){var m=String(p.paren).toUpperCase().replace(/[()（）\s]/g,'').match(/^([EWSN])([EWSN])$/);if(m){var a=m[1],b=m[2],EW=/[EW]/,NS=/[NS]/,mp={E:'東',W:'西',S:'南',N:'北'};if(EW.test(a)&&NS.test(b))f=mp[a]+mp[b];else if(NS.test(a)&&EW.test(b))f=mp[b]+mp[a];else if(a===b)f=mp[a]}}
+  return /^(東南|西南|東北|西北|東|西|南|北)$/.test(f)?f:'';
+}
+function sideCh(t){var m=String(t||'').match(/[東西南北]/);return m?{'東':'E','西':'W','南':'S','北':'N'}[m[0]]:''}
+function buildPosCode(kind,p){
+  if(!p||typeof p!=='object')return '';
+  var ly=zch(p.layer),no=Number(p.no);if(!ly||!(no>=0)||p.no==null)return '';
+  var side=sideCh(p.area),fl=String(p.floor||''),dir=dirSuffix(p),code='';
+  if(kind==='塔位'||kind==='暫寄一年塔位'){
+    var f='';
+    if(/福德|B1|地下/i.test(fl))f='A';else if(/懷德/.test(fl))f='B';else if(/仁德/.test(fl))f='C';else if(/賢德/.test(fl))f='D';else if(/仰德/.test(fl))f='E';else if(/寶德/.test(fl))f='F';else if(/廣德/.test(fl))f='T';
+    else{var m=fl.match(/([1-8])\s*(?:F|樓)/i);if(m)f={2:'B',3:'C',5:'D',6:'E',7:'F',8:'T'}[m[1]]||''}
+    var z=zch(p.zone);if(!f||!side||!z)return '';
+    code=f+side+z+ly+String(no).padStart(Number(p.zone)===15?3:2,'0');
+  }else if(kind==='永久牌位'){
+    var h='';
+    if(/佛寺/.test(fl))h='T';else{var m2=fl.match(/([1-5一二三四五])\s*(?:F|樓)/i);if(m2){var d1={一:1,二:2,三:3,四:4,五:5}[m2[1]]||Number(m2[1]);h={1:'H',2:'G',3:'M',5:'R'}[d1]||''}}
+    var sd={'南':'S','北':'N','東':'E'}[(String(p.area||'').match(/[東南北]/)||[''])[0]]||'';
+    if(!h||!sd)return '';
+    code=h+sd+ly+String(no).padStart(3,'0');
+  }else{
+    if(!/[北東西]/.test(String(p.area||'')))return '';
+    code='P'+side+ly+String(no).padStart(3,'0');
+  }
+  return code+dir;
+}
+function nowLocalInput(){var d=new Date();return isoOf(d)+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes())}
+var SIGNERS=['自簽','簡妤臻','吳冠霖','吳沂璋'];
+function signersOf(c){
+  if(!c)return [];
+  if(Array.isArray(c.signers))return c.signers.filter(Boolean);
+  var v=c.signer!==undefined&&c.signer!==null?String(c.signer):(c.mine?'自簽':'');
+  return v?v.split(/[、,，]/).map(function(x){return x.trim()}).filter(Boolean):[];
+}
+function signerOf(c){return signersOf(c).join('、')}
+function codesOf(c){
+  if(!c)return [];
+  var list;
+  if(Array.isArray(c.codes)&&c.codes.length)list=c.codes.filter(function(k){return k&&k.code}).map(function(k){return {code:k.code,kind:k.kind||'',price:Number(k.price)||0,mgmt:Number(k.mgmt)||0}});
+  else list=c.code?[{code:c.code,kind:c.kind||'',price:Number(c.price)||0,mgmt:0}]:[];
+  if(list.length){
+    var sp=0,sm=0;list.forEach(function(k){sp+=k.price;sm+=k.mgmt});
+    if(sp===0&&Number(c.price)>0)list[0].price=Number(c.price);
+    if(sm===0&&Number(c.mgmt)>0){var t=null;list.forEach(function(k){if(!t&&(k.kind==='塔位'||!k.kind))t=k});(t||list[0]).mgmt=Number(c.mgmt)}
+  }
+  return list;
+}
+function codesSig(c){return codesOf(c).map(function(k){return k.code+'|'+(k.kind||'')+'|'+(Number(k.price)||0)+'|'+(Number(k.mgmt)||0)}).join(';')}
+function kindsOf(c){var o=[];codesOf(c).forEach(function(k){if(k.kind&&o.indexOf(k.kind)<0)o.push(k.kind)});return o.join('＋')}
+var TRACK=[['holder','權利人'],['deceased','亡者'],['funeral','禮儀社'],['sales','業務'],['code','位號'],['signDate','簽約時間'],['tempDate','暫放日期'],['tempTime','暫放時間'],['lingDate','安靈日期'],['lingTime','安靈時間'],['burialDate','安正日期'],['burialTime','安正時間'],['price','位價'],['mgmt','管理費'],['discount','折讓'],['deposit','訂金'],['balancePaid','尾款'],['deedGiven','權證'],['signer','簽案人'],['notes','備註'],['raw','原始文字']];
+function changedLabels(o,n){
+  var out=[];
+  TRACK.forEach(function(p){
+    var k=p[0],a=o[k],b=n[k];
+    if(k==='balancePaid'){if(!!a!==!!b)out.push('尾款：'+(b?'已收':'未收'))}
+    else if(k==='deedGiven'){if(!!a!==!!b)out.push('權證：'+(b?'已給':'未給'))}
+    else if(k==='code'){if(codesSig(o)!==codesSig(n))out.push('位號')}
+    else if(k==='signer'){if(signerOf(o)!==signerOf(n))out.push('簽案人：'+(signerOf(n)||'未選'))}
+    else if(k==='price'||k==='mgmt'||k==='discount'||k==='deposit'){if(!n.fees&&num(a)!==num(b))out.push(p[1])}
+    else if(String(a||'')!==String(b||''))out.push(p[1]);
+  });
+  [['holderId','身分證字號'],['phone','行動電話'],['addr','通訊地址'],['birth','生日'],['death','歿日'],['birthplace','出生地'],['relDec','關係'],['relHolder','關係'],['tempAP','暫放時段'],['burialAP','安正時段'],['lingAP','安靈時段'],['balDate','尾款日期'],['formDate','訂單日期']].forEach(function(p){
+    if(String(o[p[0]]||'')!==String(n[p[0]]||'')&&out.indexOf(p[1])<0)out.push(p[1]);
+  });
+  if(n.fees&&JSON.stringify(feesOf(o))!==JSON.stringify(feesOf(n)))out.push('費用明細');
+  if(n.docs&&JSON.stringify(docsNorm(o))!==JSON.stringify(docsNorm(n)))out.push('文件');
+  return out;
+}
+function num(v){var x=Number(v);return isFinite(x)?x:0}
+function money(v){v=num(v);if(!v)return '0';if(v>=10000&&v%100===0)return (v/10000)+'萬';if(v<10000&&v%1000===0)return (v/1000)+'千';return v.toLocaleString('en-US')+'元'}
+function toWan(v){v=num(v);return v?String(v/10000):''}
+function fromWan(s){var x=parseFloat(String(s==null?'':s).replace(/[^\d.]/g,''));return isFinite(x)?Math.round(x*10000):0}
+function moneyCalc(c){if(c&&c.fees){var t=num(c.fees.total);return {total:t,balance:c.fees.balance==null?Math.max(0,t-num(c.fees.down)):num(c.fees.balance)}}var total=num(c.price)+num(c.mgmt)-num(c.discount);if(total<0)total=0;return {total:total,balance:Math.max(0,total-num(c.deposit))}}
+function splitCode(code){
+  var m=String(code||'').trim().toUpperCase().match(/^([A-Z0-9]+)(東南|西南|東北|西北|東|西|南|北)?$/);
+  return m?{body:m[1],dir:m[2]||''}:null;
+}
+function parseCode(code){
+  var s=splitCode(code);if(!s)return null;
+  var b=s.body,dirTxt=s.dir?DIRS[s.dir]:'',m,parts;
+  m=b.match(/^([ABCDEFT])([EWSN])F([1-9ABCDF])(\d{3})$/);
+  if(m){
+    parts=[FLOORS[m[1]],SIDES[m[2]]+'15區',zl(m[3])+'層',Number(m[4])+'號'];
+    if(dirTxt)parts.push(dirTxt);
+    return {kind:'塔位',desc:parts.join(' '),warn:(/[EFT]/.test(m[1])&&(zl(m[3])===4||/4/.test(String(Number(m[4])))))?'6樓以上的塔位沒有 4 層，也沒有含 4 的號碼，請確認位號':''};
+  }
+  m=b.match(/^([ABCDEFT])([EWSN])([1-9ABCD])([1-9ABCDF])(\d{2})$/);
+  if(m){
+    parts=[FLOORS[m[1]],SIDES[m[2]]+zl(m[3])+'區',zl(m[4])+'層',Number(m[5])+'號'];
+    if(dirTxt)parts.push(dirTxt);
+    return {kind:'塔位',desc:parts.join(' '),warn:(/[EFT]/.test(m[1])&&(zl(m[3])===4||zl(m[4])===4||/4/.test(String(Number(m[5])))))?'6樓以上的塔位沒有 4 區、4 層，也沒有含 4 的號碼，請確認位號':''};
+  }
+  m=b.match(/^([HGMRT])([SNE])([1-9ABCDF])(\d{3})$/);
+  if(m){
+    parts=[PH[m[1]],PS[m[2]],zl(m[3])+'層',Number(m[4])+'號'];
+    if(dirTxt)parts.push(dirTxt);
+    return {kind:'永久牌位',desc:parts.join(' ')};
+  }
+  m=b.match(/^P([NEW])([1-9ABCDF])(\d{3})$/);
+  if(m){
+    var pno=Number(m[3]);
+    parts=['牌位廳',(m[1]==='W'?'西區':PS[m[1]]),zl(m[2])+'層',pno+'號'];
+    if(dirTxt)parts.push(dirTxt);
+    else{var g=m[1]==='N'?(pno<=50?'坐北朝南':''):pno<=13?'坐南朝北':m[1]==='E'?'坐東朝西':m[1]==='W'?'坐西朝東':'';if(g)parts.push(g+'（依號碼推算）')}
+    return {kind:'暫寄一年牌位',desc:parts.join(' '),warn:(zl(m[2])===4||/4/.test(String(pno)))?'暫寄一年牌位沒有 4 層，也沒有含 4 的號碼，請確認位號':''};
+  }
+  var best=null;
+  for(var i=0;i<legend.length;i++){var p=String(legend[i].prefix||'').toUpperCase();if(p&&b.indexOf(p)===0&&(!best||p.length>best.prefix.length))best={prefix:p,kind:legend[i].kind,text:legend[i].text}}
+  if(best)return {kind:best.kind,desc:[best.text,b.slice(best.prefix.length),dirTxt].filter(Boolean).join(' ')};
+  return {kind:'',desc:''};
+}
+function describeCode(code){var p=parseCode(code);return p?p.desc:''}
+function codeKey(code){var s=splitCode(code);return s?s.body:''}
+function norm(s){return String(s||'').toLowerCase().replace(/[\s\/／]+/g,'')}
+function guessYear(m,d){var now=new Date(),y=now.getFullYear();if(now-new Date(y,m-1,d)>183*864e5)y++;return y}
+function amt(n,unit){var x=parseFloat(n);if(!isFinite(x))return 0;if(unit==='千')return Math.round(x*1000);if(unit==='元'||(!unit&&x>=1000))return Math.round(x);return Math.round(x*10000)}
+function parseLine(text){
+  var out={},t=String(text||'');
+  var lines=t.split(/\r?\n/).map(function(s){return s.trim()});
+  var firstIdx=-1;for(var i=0;i<lines.length;i++){if(lines[i]){firstIdx=i;break}}
+  var skip={};if(firstIdx>=0)skip[firstIdx]=true;
+  if(firstIdx>=0){
+    var first=lines[firstIdx];
+    var fm=first.match(/《(.*?)》/);
+    var np=first.replace(/《.*?》.*$/,'').replace(/購買.*$/,'').trim();
+    if(np&&!/^[A-Za-z]{2,4}\d/.test(np)){var parts=np.split(/[\/／]/);out.holder=(parts[0]||'').trim();out.deceased=(parts[1]||'').trim()}
+    if(fm){
+      var f=fm[1].trim(),di=f.search(/[.．]/);
+      if(di>=0){out.funeral=f.slice(0,di).trim();out.sales=f.slice(di+1).replace(/[.．]/g,' ').trim()}
+      else if(f.length>=5){out.funeral=f.slice(0,-3);out.sales=f.slice(-3)}else out.funeral=f;
+    }
+  }
+  var codeRe=/([A-Za-z]{2,4}\d{2,5}(?:東南|西南|東北|西北|東|西|南|北)?)/g,found=[],anyRaw=null;
+  for(var j=0;j<lines.length;j++){
+    if(j===firstIdx||!lines[j])continue;
+    var ln=lines[j],ms=[],mm;codeRe.lastIndex=0;
+    while((mm=codeRe.exec(ln)))ms.push({code:mm[1].toUpperCase(),start:mm.index,end:mm.index+mm[1].length});
+    var okOnLine=false;
+    ms.forEach(function(x,xi){
+      var pc=parseCode(x.code);
+      if(!anyRaw)anyRaw={code:x.code,line:j};
+      if(pc&&pc.desc){
+        okOnLine=true;
+        var rest=ln.slice(x.end,xi+1<ms.length?ms[xi+1].start:ln.length);
+        var pm=rest.match(/^[\s:：=]*(\d+(?:\.\d+)?)\s*(萬|千|元)?/);
+        found.push({code:x.code,kind:pc.kind||'',price:pm?amt(pm[1],pm[2]):0,mgmt:0,line:j});
+      }
+    });
+    if(okOnLine)skip[j]=true;
+  }
+  if(!found.length&&anyRaw){
+    var rl=lines[anyRaw.line],rp=rl.slice(rl.indexOf(anyRaw.code)+anyRaw.code.length).match(/(\d+(?:\.\d+)?)\s*(萬|千|元)?/);
+    found.push({code:anyRaw.code,kind:'',price:rp?amt(rp[1],rp[2]):0,mgmt:0,line:anyRaw.line});skip[anyRaw.line]=true;
+  }
+  if(found.length){
+    out.codes=found;out.code=found[0].code;
+    var tot=0;found.forEach(function(k){tot+=k.price});if(tot>0)out.price=tot;
+  }
+  var mgl=[];
+  lines.forEach(function(ln,idx){var re=/管理費\s*(\d+(?:\.\d+)?)\s*(萬|千|元)?/g,mx;while((mx=re.exec(ln)))mgl.push({line:idx,v:amt(mx[1],mx[2])})});
+  var mgTot=0;
+  mgl.forEach(function(g){
+    mgTot+=g.v;
+    var cand=found.filter(function(k){return k.kind==='塔位'||!k.kind}),pick=null;
+    cand.forEach(function(k){if(k.line<=g.line)pick=k});
+    if(!pick)pick=cand[0]||null;
+    if(pick)pick.mgmt+=g.v;
+  });
+  if(mgl.length)out.mgmt=mgTot;
+  for(var k=0;k<lines.length;k++){if(/^管理費/.test(lines[k]))skip[k]=true}
+  var dc=t.match(/折\s*(\d+(?:\.\d+)?)\s*(萬|千|元)?/);if(dc)out.discount=amt(dc[1],dc[2]);
+  var dp=t.match(/訂金\s*(\d+(?:\.\d+)?)\s*(萬|千|元)?/);
+  if(dp&&!/無訂金/.test(t))out.deposit=amt(dp[1],dp[2]);else if(/無訂金/.test(t))out.deposit=0;
+  var bl=t.match(/(?:^|[^無])尾款\s*(\d+(?:\.\d+)?)\s*(萬|千|元)?/);if(bl)out.balance=amt(bl[1],bl[2]);
+  var dtre=/(\d{1,2})\s*[\/月.]\s*(\d{1,2})(?!\d|\s*[萬千元])\s*日?\s*(上午|下午|晚上|早上|中午)?\s*(\d{1,2}[:：]\d{2})?/g;
+  lines.forEach(function(ln,idx){
+    var ms=[],m;dtre.lastIndex=0;
+    while((m=dtre.exec(ln)))ms.push({mo:+m[1],da:+m[2],tm:((m[3]||'')+(m[4]||'')).replace('：',':'),end:m.index+m[0].length,start:m.index});
+    ms.forEach(function(x,xi){
+      if(x.mo<1||x.mo>12||x.da<1||x.da>31)return;
+      var sg=ln.slice(x.end,xi+1<ms.length?ms[xi+1].start:ln.length);
+      var iso=guessYear(x.mo,x.da)+'-'+pad2(x.mo)+'-'+pad2(x.da),hit=false;
+      if(/暫放/.test(sg)){out.tempDate=iso;out.tempTime=x.tm;hit=true}
+      if(/安正|正位/.test(sg)){out.burialDate=iso;out.burialTime=x.tm;hit=true}
+      if(/安靈/.test(sg)){out.lingDate=iso;out.lingTime=x.tm;hit=true}
+      if(hit)skip[idx]=true;
+    });
+  });
+  var notes=[];lines.forEach(function(ln,idx){if(ln&&!skip[idx])notes.push(ln)});
+  out.notes=notes.join('\n');
+  out.raw=t.trim();
+  return out;
+}
+</script>
+
+<script id="app">
+(function(){
+'use strict';
+var LS='caselog.v1';
+var cases=[],view='list',q='',filter='all',calCur=new Date(),selDay=todayISO();
+var db=null,dl=null,assets=null,sampler=null,ocrCtl=null,ocrToken=0,dbState='loading';
+var sheetMode=null,curId=null,toastTimer=null,editingId=null;
+
+function $(s,r){return (r||document).querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function newId(){return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function lsGet(){try{var r=localStorage.getItem(LS);return r?JSON.parse(r):null}catch(e){return null}}
+function lsSet(){try{localStorage.setItem(LS,JSON.stringify({cases:cases,legend:legend}))}catch(e){}}
+function toast(msg,ms){var t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true},ms||2400)}
+function byId(id){for(var i=0;i<cases.length;i++){if(cases[i].id===id)return cases[i]}return null}
+function shortName(c){return String(c.holder||c.deceased||'').slice(0,3)}
+function namesOf(c){return [c.holder,c.deceased].filter(Boolean).join(' / ')||'（未填姓名）'}
+function sortKey(c){return c.burialDate||c.tempDate||String(c.signDate||'').slice(0,10)||String(c.createdAt||'').slice(0,10)||''}
+function eventsOf(c){
+  var map={},o=[];
+  function add(date,type,time){if(!date)return;var e=map[date];if(!e){e=map[date]={date:date,time:'',types:[],c:c};o.push(e)}e.types.push(type);if(!e.time&&time)e.time=time}
+  add(c.tempDate,'暫放',tmFmt(c.tempTime,c.tempAP));add(c.lingDate,'安靈',tmFmt(c.lingTime,c.lingAP));add(c.burialDate,'安正',tmFmt(c.burialTime,c.burialAP));
+  if(c.balDate&&!c.balancePaid)add(c.balDate,'收尾款','');
+  o.forEach(function(e){e.type=e.types.join('＋')});
+  o.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  return o;
+}
+function events(){var o=[];cases.forEach(function(c){o=o.concat(eventsOf(c))});return o}
+function evCls(e){return e.types.indexOf('安正')>=0?'bur':e.types.indexOf('暫放')>=0?'tmp':e.types.indexOf('安靈')>=0?'ling':'bal'}
+function dayDiff(iso){return Math.round((parseISO(iso)-parseISO(todayISO()))/864e5)}
+function relLabel(iso){var d=dayDiff(iso);return d===0?'今天':d===1?'明天':d===2?'後天':mdOf(iso)}
+function isUnpaid(c){return !c.balancePaid&&moneyCalc(c).balance>0}
+
+/* ---------- persistence ---------- */
+function saveCase(c){
+  c.updatedAt=new Date().toISOString();
+  var i=cases.findIndex(function(x){return x.id===c.id});
+  if(i>=0)cases[i]=c;else cases.push(c);
+  lsSet();render();
+  if(db){return db.doc('cases/'+c.id).set(c).then(function(){return true}).catch(function(e){toast('雲端儲存失敗（'+((e&&e.code)||'錯誤')+'），已暫存在這支手機');return false})}
+  return Promise.resolve(true);
+}
+function removeCase(id){
+  cases=cases.filter(function(x){return x.id!==id});lsSet();render();
+  if(db){db.doc('cases/'+id).delete().catch(function(){toast('雲端刪除失敗')})}
+}
+function saveLegend(){
+  lsSet();render();
+  if(db){db.doc('meta/legend').set({items:legend}).catch(function(){toast('對照表儲存失敗')})}
+}
+
+/* ---------- search ---------- */
+function haystack(c){return norm([signerOf(c),c.holder,c.holderId,c.phone,c.addr,c.birthplace,c.deceased,codesOf(c).map(function(k){return k.code+' '+(k.kind||'')}).join(' '),c.funeral,c.sales,c.notes,c.raw].join(' '))}
+function matches(c){
+  var toks=q.trim().split(/\s+/).filter(Boolean).map(norm);
+  if(toks.length){var h=haystack(c);for(var i=0;i<toks.length;i++){if(h.indexOf(toks[i])<0)return false}}
+  if(filter==='mine'&&signersOf(c).indexOf('自簽')<0)return false;
+  if(filter==='unpaid'&&!isUnpaid(c))return false;
+  if(filter==='deed'&&c.deedGiven)return false;
+  return true;
+}
+
+/* ---------- render: list ---------- */
+function cardHTML(c){
+  var m=moneyCalc(c),tags='';
+  if(c.balancePaid)tags+='<span class="tag t-jade">尾款已收</span>';
+  else if(m.balance>0)tags+='<span class="tag t-red">尾款 '+money(m.balance)+' 未收</span>';
+  tags+=c.deedGiven?'<span class="tag t-jade">權證已給</span>':'<span class="tag t-amber">權證未給</span>';
+  signersOf(c).forEach(function(n){tags+='<span class="tag t-mute">'+esc(n)+'</span>'});
+  if(c.photo)tags+='<span class="tag t-mute">有照片</span>';
+  var pr=[],CF=feesOf(c);
+  if(CF.tower)pr.push('塔位 '+wan(CF.tower));
+  if(CF.lotus)pr.push('蓮位 '+wan(CF.lotus));
+  if(CF.mgmt)pr.push('管理費 '+wan(CF.mgmt));
+  if(m.total)pr.push('總金額 '+wan(m.total));
+  var dt=[];
+  if(c.tempDate)dt.push('<b>暫放</b> '+esc(fmtEv(c.tempDate,c.tempTime,c.tempAP)));
+  if(c.lingDate)dt.push('<b class="ling">安靈</b> '+esc(fmtEv(c.lingDate,c.lingTime,c.lingAP)));
+  if(c.burialDate)dt.push('<b class="bur">安正</b> '+esc(fmtEv(c.burialDate,c.burialTime,c.burialAP)));
+  var who=[c.funeral,c.sales].filter(Boolean).join('　');
+  return '<button class="card" data-action="open" data-id="'+esc(c.id)+'">'
+    +'<div class="c-top"><span class="c-name">'+esc(namesOf(c))+'</span><span class="kind">'+esc(kindsOf(c))+'</span></div>'
+    +(codesOf(c).length?'<div class="c-code">'+codesOf(c).map(function(k,_i,a){return '<span class="code">'+esc(k.code)+'</span>'}).join('　')+'</div>':'')
+    +(who?'<div class="c-sub">'+esc(who)+'</div>':'')
+    +(pr.length?'<div class="c-price">'+esc(pr.join('　'))+'</div>':'')
+    +(dt.length?'<div class="c-dates">'+dt.join('　')+'</div>':'')
+    +'<div class="tags">'+tags+'</div>'
+    +'<div class="c-stamp">記錄 '+esc(fmtDT(c.createdAt))+((c.history&&c.history.length)?'　編輯 '+esc(fmtDT(c.updatedAt)):'')+'</div></button>';
+}
+function upRow(e){
+  var d=dayDiff(e.date),c=e.c,wd='週'+WD[parseISO(e.date).getDay()];
+  return '<button class="up'+(d===0?' today':'')+'" data-action="open" data-id="'+esc(c.id)+'">'
+    +'<div class="d">'+relLabel(e.date)+'<small>'+mdOf(e.date)+' '+wd+'</small></div>'
+    +'<div><div class="nm">'+esc(namesOf(c))+'</div><div class="sb">'+esc([codesOf(c).map(function(k){return k.code}).join(' '),e.time].filter(Boolean).join('　'))+'</div></div>'
+    +'<span class="tag '+({tmp:'t-amber',bur:'t-jade',ling:'t-sky',bal:'t-red'}[evCls(e)])+'">'+e.type+'</span></button>';
+}
+function emptyHTML(){
+  return '<div class="empty"><h2>還沒有案件</h2><p>點下方「新增案件」開始記錄。<br>也可以直接把記錄文字貼進去，系統會自動帶入姓名、位號、價格和日期。</p><button class="btn pri" data-action="new">新增第一筆</button></div>';
+}
+function listHTML(){
+  if(!cases.length)return emptyHTML();
+  var t=todayISO(),h='',searching=q.trim()!==''||filter!=='all';
+  if(!searching){
+    var ev=events().filter(function(e){return e.date===t});
+    h+='<section class="blk"><h2>今日案件'+(ev.length?'（'+ev.length+' 筆）':'')+'</h2>'+(ev.length?ev.map(upRow).join(''):'<p class="muted pad">今天沒有暫放、安靈或安正。</p>')+'</section>';
+  }
+  var cnt={all:cases.length,mine:0,unpaid:0,deed:0};
+  cases.forEach(function(c){if(signersOf(c).indexOf('自簽')>=0)cnt.mine++;if(isUnpaid(c))cnt.unpaid++;if(!c.deedGiven)cnt.deed++});
+  var defs=[['all','全部'],['mine','自簽'],['unpaid','尾款未收'],['deed','權證未給']];
+  h+='<div class="chips">'+defs.map(function(d){return '<button class="chip" data-action="filter" data-f="'+d[0]+'" aria-pressed="'+(filter===d[0])+'">'+d[1]+'<b>'+cnt[d[0]]+'</b></button>'}).join('')+'</div>';
+  var res=cases.filter(matches).sort(function(a,b){var x=sortKey(a),y=sortKey(b);return x<y?1:x>y?-1:0});
+  h+='<section class="blk"><h2>'+(searching?'找到 '+res.length+' 筆':'全部案件 '+res.length+' 筆')+'</h2>';
+  if(!res.length)h+='<p class="muted pad">沒有符合的案件。可以試試只輸入姓名的一個字，或位號前幾碼。</p>';
+  else h+='<div class="stack">'+res.map(cardHTML).join('')+'</div>';
+  return h+'</section>';
+}
+
+/* ---------- render: calendar ---------- */
+function calHTML(){
+  var y=calCur.getFullYear(),mo=calCur.getMonth(),lead=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate();
+  var by={};events().forEach(function(e){(by[e.date]=by[e.date]||[]).push(e)});
+  var t=todayISO();
+  var h='<div class="calbar"><button class="ibtn" data-action="prevm" aria-label="上個月">‹</button><div class="calttl">民國 '+(y-1911)+' 年 '+(mo+1)+' 月（'+y+'）</div><button class="ibtn" data-action="nextm" aria-label="下個月">›</button><button class="chip" data-action="gotoday">今天</button></div>';
+  h+='<div class="cal wd">'+WD.split('').map(function(w){return '<div>'+w+'</div>'}).join('')+'</div><div class="cal">';
+  for(var i=0;i<lead;i++)h+='<div class="cell off"></div>';
+  for(var d=1;d<=dim;d++){
+    var iso=y+'-'+pad2(mo+1)+'-'+pad2(d),list=by[iso]||[];
+    h+='<button class="cell'+(iso===t?' today':'')+(iso===selDay?' sel':'')+'" data-action="selday" data-date="'+iso+'"><span class="dn">'+d+'</span>';
+    list.slice(0,2).forEach(function(e){h+='<span class="ev '+evCls(e)+'">'+esc(shortName(e.c))+'</span>'});
+    if(list.length>2)h+='<span class="more">+'+(list.length-2)+'</span>';
+    h+='</button>';
+  }
+  h+='</div><div class="key"><span class="k1">暫放</span><span class="k3">安靈</span><span class="k2">安正</span></div>';
+  var sd=parseISO(selDay),sl=(by[selDay]||[]);
+  h+='<section class="blk"><h2>'+fmtDate(selDay)+'（週'+WD[sd.getDay()]+'）</h2>';
+  h+=sl.length?sl.map(function(e){return upRow(e)}).join(''):'<p class="muted pad">這天沒有暫放、安正或尾款。</p>';
+  return h+'</section>';
+}
+
+/* ---------- render: settings ---------- */
+function settingsHTML(){
+  var st={cloud:'資料存放在這個頁面的雲端資料庫，重新整理或換手機開啟都還在。',local:'目前只能存在這個瀏覽器裡，請定期匯出備份。',stale:'雲端暫時沒有回應，現在顯示的是上次讀到的資料。',loading:'正在連線雲端資料庫…'}[dbState];
+  if(window.claudeShim&&dbState==='cloud')st='資料存放在這支手機的 App 內，不會自動上傳或同步，請定期匯出備份（備份檔不含訂單照片）。';
+  var h='<section class="blk"><h2>資料保存</h2><div class="panel"><p>'+st+'</p><p class="muted">目前共 '+cases.length+' 筆案件。</p></div></section>';
+  if(window.claudeShim&&window.claudeShim.keyUI){
+    var CS=window.claudeShim,curM=CS.getModel();
+    h+='<section class="blk"><h2>自動辨識設定</h2><div class="panel" style="padding:10px 0"><div class="fg"><label for="apikey">Anthropic API 金鑰</label><input id="apikey" type="password" autocomplete="off" autocapitalize="off" placeholder="'+(CS.hasKey()?'已設定（輸入新的金鑰可取代）':'sk-ant-…')+'"></div>'
+      +'<div class="fg" style="margin-top:10px"><label for="apimodel">辨識模型</label><select id="apimodel">'+CS.models.map(function(m){return '<option value="'+m[0]+'"'+(m[0]===curM?' selected':'')+'>'+m[1]+'</option>'}).join('')+'</select></div>'
+      +'<p class="muted" style="margin:10px 0 0">金鑰只存在這支手機，只會在你按「自動辨識」時，連同訂單照片送到 Anthropic；辨識費用由你的 API 帳號支付。</p></div></section>';
+  }
+  h+='<section class="blk"><h2>備份與匯入</h2><div class="panel"><div class="btnrow" style="padding:10px 0">'
+    +'<button class="btn" data-action="exportjson">匯出備份（JSON）</button>'
+    +'<button class="btn" data-action="exportcsv">匯出表格（CSV）</button>'
+    +'<button class="btn" data-action="importpick">匯入備份</button></div>'
+    +'<input type="file" id="importfile" accept=".json,application/json" hidden></div></section>';
+  h+='<section class="blk"><h2>其他位號代碼</h2><div class="panel"><p class="muted" style="margin:10px 0">塔位、永久牌位（H、G、M、R、T 開頭）和暫寄一年牌位（P 開頭）已內建判讀。如果之後有其他種類的代碼，可以在這裡填入代碼開頭和位置說明，輸入位號時會自動顯示。</p>';
+  legend.forEach(function(l,i){
+    h+='<div class="lgrow" data-i="'+i+'"><input class="lgp" value="'+esc(l.prefix)+'" placeholder="代碼" autocapitalize="characters"><input class="lgt" value="'+esc(l.text)+'" placeholder="位置，例如 六樓仰德廳 西15區"><button class="lgdel" data-action="lgdel" data-i="'+i+'" aria-label="刪除這列">×</button>'
+      +'<select class="lgk">'+['塔位','永久牌位','暫寄一年牌位','暫寄一年塔位'].map(function(k){return '<option'+(l.kind===k?' selected':'')+'>'+k+'</option>'}).join('')+'</select></div>';
+  });
+  h+='<div style="padding:4px 0 12px"><button class="btn" data-action="lgadd">＋ 新增一列</button></div></div></section>';
+  return h;
+}
+
+/* ---------- main render ---------- */
+function render(){
+  document.querySelectorAll('.tab').forEach(function(b){if(b.dataset.v===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $('#searchWrap').hidden=view!=='list';
+  $('#clr').hidden=!q;
+  $('#fab').hidden=view==='set';
+  var main=$('#main');
+  main.innerHTML=view==='list'?listHTML():view==='cal'?calHTML():settingsHTML();
+  updateSync();
+  if(sheetMode==='detail'&&curId&&byId(curId))renderDetail(curId,true);
+}
+function updateSync(){
+  var s=$('#sync'),t={cloud:['ok','已同步'],local:['warn','僅存本機'],stale:['warn','雲端未回應'],loading:['','連線中']}[dbState];
+  s.className='sync '+t[0];s.lastChild.textContent=t[1];
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html,which){var el=$(which||'#sheet');el.innerHTML='<div class="sheet-in">'+html+'</div>';el.hidden=false;el.scrollTop=0;document.documentElement.style.overflow='hidden'}
+function closeSheet(which){$(which||'#sheet').hidden=true;if($('#sheet').hidden&&$('#sheet2').hidden)document.documentElement.style.overflow=''}
+function exitAll(){if(sheetMode==='edit'){clearPending();ocrToken++;if(ocrCtl){try{ocrCtl.abort()}catch(e){}ocrCtl=null}}sheetMode=null;curId=null;closeSheet('#sheet2');closeSheet('#sheet');closeLightbox();var dg=$('#dlg');if(dg)dg.hidden=true}
+function navPush(name){if(location.hash!=='#'+name)location.hash=name}
+function closeTop(){if(location.hash)history.back();else onHash()}
+function onHash(){
+  var h=location.hash.replace('#','');
+  var dg=$('#dlg');if(dg&&!dg.hidden)dg.hidden=true;
+  if(h!=='photo'&&!$('#lb').hidden)closeLightbox();
+  if(h!=='copy'&&!$('#sheet2').hidden)closeSheet('#sheet2');
+  if(h===''){if(sheetMode)exitAll()}
+  else if(h==='detail'){if(sheetMode==='edit'){clearPending();if(curId&&byId(curId))renderDetail(curId);else exitAll()}}
+}
+window.addEventListener('hashchange',onHash);
+function afterSave(id,wasNew){
+  clearPending();renderDetail(id);
+  if(location.hash==='#edit'){if(wasNew){try{location.replace('#detail')}catch(e){location.hash='detail'}}else history.back()}
+}
+
+function relatedOf(c){
+  var keys=codesOf(c).map(function(k){return codeKey(k.code)}).filter(Boolean);
+  return cases.filter(function(o){
+    if(o.id===c.id)return false;
+    if(codesOf(o).some(function(k){return keys.indexOf(codeKey(k.code))>=0}))return true;
+    var a=[c.holder,c.deceased].filter(Boolean),b=[o.holder,o.deceased].filter(Boolean);
+    return a.some(function(n){return b.indexOf(n)>=0});
+  });
+}
+function relHTML(c){var r=relOf(c);if(!r.dec&&!r.holder)return '';return esc(r.dec)+(r.holder?'<u>'+esc(r.holder)+'</u>':'')}
+function relText(c){var r=relOf(c);return r.dec+(r.holder?r.holder+'̲':'')}
+function docLine(c,k,label){var d=(c.docs||{})[k]||{};return (d.on?'☑':'☐')+label+'：'+(d.note||'')}
+function irow(l,v,raw){return '<div class="irow"><span>'+l+'</span><span>'+(raw?v:esc(v))+'</span></div>'}
+function renderDetail(id,keepScroll){
+  var c=byId(id);if(!c){exitAll();return}
+  var m=moneyCalc(c),rel=relatedOf(c),cds=codesOf(c),F=feesOf(c);
+  var sc=keepScroll?$('#sheet').scrollTop:0;
+  var h='<div class="sbar"><button class="btn" data-action="close">‹ 返回</button><button class="btn" data-action="edit" data-id="'+esc(c.id)+'">編輯</button></div>';
+  h+='<div class="dh"><h1 class="nm">'+esc(namesOf(c))+'</h1>';
+  cds.forEach(function(k){
+    var pw=parseCode(k.code),ds=pw?pw.desc:'';
+    h+='<div class="cd"><span class="code">'+esc(k.code)+'</span><span class="kind">'+esc(k.kind||'')+'</span></div>';
+    if(ds)h+='<div class="where">'+esc(ds)+'</div>';
+    if(pw&&pw.warn)h+='<div class="where" style="color:var(--red)">⚠ '+esc(pw.warn)+'</div>';
+  });
+  h+='</div>';
+  var hl=c.history||[];
+  h+='<div class="panel">';
+  if(c.formDate)h+=irow('訂單日期',fmtDate(c.formDate));
+  if(c.signDate)h+=irow('簽約時間',fmtDT(c.signDate));
+  h+=irow('記錄時間',fmtDT(c.createdAt)||'—');
+  h+=irow('最後編輯',hl.length?fmtDT(c.updatedAt):'尚未編輯');
+  h+='</div>';
+  h+='<div class="panel"><div class="ph">權利人</div>';
+  h+=irow('姓名',c.holder||'—');
+  h+=irow('身分證字號',c.holderId||'—');
+  h+=irow('行動電話',c.phone?'<a href="tel:'+esc(String(c.phone).replace(/[^\d+]/g,''))+'">'+esc(c.phone)+'</a>':'—',true);
+  h+=irow('通訊地址',c.addr||'—');
+  h+='</div>';
+  h+='<div class="panel"><div class="ph">往生菩薩</div>';
+  h+=irow('姓名',c.deceased||'—');
+  h+=irow('國曆生日',c.birth?fmtDate(c.birth):'—');
+  h+=irow('國曆歿日',c.death?fmtDate(c.death):'—');
+  h+=irow('出生地',c.birthplace||'—');
+  h+=irow('與權利人關係',relHTML(c)||'—',true);
+  h+='</div>';
+  h+='<div class="panel">';
+  h+='<div class="irow"><span><b class="tmp">暫放</b></span><span>'+(c.tempDate?esc(fmtEv(c.tempDate,c.tempTime,c.tempAP)):'—')+'</span></div>';
+  if(c.lingDate||c.lingTime)h+='<div class="irow"><span><b class="ling">安靈</b></span><span>'+(c.lingDate?esc(fmtEv(c.lingDate,c.lingTime,c.lingAP)):esc(c.lingTime))+'</span></div>';
+  h+='<div class="irow"><span><b class="bur">安正</b></span><span>'+(c.burialDate?esc(fmtEv(c.burialDate,c.burialTime,c.burialAP)):'—')+'</span></div>';
+  if(c.balDate)h+=irow('尾款日期',fmtDate(c.balDate));
+  h+='</div>';
+  if(c.funeral||c.sales||signerOf(c)){
+    h+='<div class="panel">';
+    if(c.funeral)h+=irow('禮儀社',c.funeral);
+    if(c.sales)h+=irow('業務',c.sales);
+    if(signerOf(c))h+=irow('簽案人',signerOf(c));
+    h+='</div>';
+  }
+  h+='<div class="panel"><div class="ph">文件</div><div class="docs">'+DOCS.map(function(p){var d=(c.docs||{})[p[0]]||{};return '<div class="'+(d.on&&/缺/.test(d.note||'')?'miss':'')+'">'+esc(docLine(c,p[0],p[1]))+'</div>'}).join('')+'</div></div>';
+  h+='<div class="panel"><dl class="ledger">';
+  var any=false;
+  FEE_ITEMS.forEach(function(p){if(num(F[p[0]])>0){any=true;h+='<div><dt>'+p[1]+'</dt><span class="lead"></span><dd>'+wan(F[p[0]])+'</dd></div>'}});
+  var sum=feeSum(F);
+  if(sum>F.total&&F.total>0)h+='<div><dt>折讓</dt><span class="lead"></span><dd>− '+wan(sum-F.total)+'</dd></div>';
+  h+='<div class="tot"><dt>總金額</dt><span class="lead"></span><dd>'+wan(m.total)+'</dd></div>';
+  h+='<div><dt>訂金金額</dt><span class="lead"></span><dd>'+(num(F.down)?wan(F.down):'無')+'</dd></div>';
+  h+='<div class="bal'+(c.balancePaid?' paid':'')+'"><dt>尾款金額</dt><span class="lead"></span><dd>'+wan(m.balance)+(c.balancePaid?'（已收）':'（未收）')+'</dd></div>';
+  h+='</dl></div>';
+  h+='<div class="tgls">'
+    +'<button class="tgl '+(c.balancePaid?'ok':'red')+'" data-action="tgl" data-f="balancePaid"><small>尾款</small><b>'+(c.balancePaid?'已收齊':'未收')+'</b><small>點一下切換</small></button>'
+    +'<button class="tgl '+(c.deedGiven?'ok':'no')+'" data-action="tgl" data-f="deedGiven"><small>權證</small><b>'+(c.deedGiven?'已給':'未給')+'</b><small>點一下切換</small></button></div>';
+  if(c.notes)h+='<section class="blk"><h2>備註</h2><div class="panel"><div class="notes">'+esc(c.notes)+'</div></div></section>';
+  h+='<section class="blk"><h2>訂單照片</h2>';
+  if(c.photo&&c.photo.id){
+    h+='<button class="photo" data-action="lightbox" aria-label="全螢幕查看照片"><img class="phimg" src="/_blob/'+esc(c.photo.id)+'" alt="訂單照片"></button>'
+      +'<div class="stampnote">點一下可全螢幕查看並下載。首次上傳 '+esc(fmtDT(c.photo.first||c.photo.at))+(c.photo.n>1?'；最近一次重新上傳 '+esc(fmtDT(c.photo.at))+'（共上傳 '+c.photo.n+' 次）':'')+'</div>';
+  }else h+='<p class="muted pad">尚未上傳照片。按右上角「編輯」可以上傳訂單圖片。</p>';
+  h+='</section>';
+  if(c.raw)h+='<section class="blk"><div class="panel"><details class="raw"><summary>原始純文字</summary><pre>'+esc(c.raw)+'</pre></details></div></section>';
+  if(hl.length){
+    h+='<section class="blk"><div class="panel"><details class="raw"><summary>修改紀錄（'+hl.length+' 次）</summary><ul class="hist">'
+      +hl.slice().reverse().map(function(e){return '<li><time>'+esc(fmtDT(e.t))+'</time><span>'+esc((e.c||[]).join('、')||'編輯')+'</span></li>'}).join('')
+      +'</ul></details></div></section>';
+  }
+  if(rel.length){
+    h+='<section class="blk"><h2>相關紀錄（同位號或同姓名）</h2>';
+    rel.sort(function(a,b){var x=sortKey(a),y=sortKey(b);return x<y?1:-1}).forEach(function(o){
+      h+='<button class="up" style="grid-template-columns:minmax(0,1fr) auto" data-action="open" data-id="'+esc(o.id)+'"><div><div class="nm">'+esc(namesOf(o))+'</div><div class="sb">'+esc([codesOf(o).map(function(k){return k.code}).join(' '),fmtDate(sortKey(o))].filter(Boolean).join('　'))+'</div></div><span class="code" style="font-size:14px">'+(feesOf(o).total?'總 '+wan(feesOf(o).total):'')+'</span></button>';
+    });
+    h+='</section>';
+  }
+  h+='<section class="blk"><h2>複製</h2><div class="btnrow">'
+    +'<button class="btn" data-action="copyline">純文字格式</button>'
+    +'<button class="btn" data-action="copyjt">Jorte 標題</button>'
+    +'<button class="btn" data-action="copyjm">Jorte 備註</button></div></section>';
+  h+='<section class="blk"><button class="btn danger block" data-action="del">刪除這筆案件</button></section>';
+  sheetMode='detail';curId=id;
+  openSheet(h);
+  if(keepScroll)$('#sheet').scrollTop=sc;
+}
+
+/* ---------- text builders ---------- */
+function lineText(c){
+  var m=moneyCalc(c),F=feesOf(c),L=[];
+  L.push((c.holder||'')+'/'+(c.deceased||'')+((c.funeral||c.sales)?'《'+((c.funeral||'')+(c.funeral&&c.sales?'.':'')+(c.sales||''))+'》':'')+'購買');
+  var rl=relText(c);if(rl)L.push('關係：'+rl);
+  L.push('');
+  codesOf(c).forEach(function(k){L.push(k.code+(k.kind?' '+k.kind:''))});
+  L.push('');
+  FEE_ITEMS.forEach(function(p){if(num(F[p[0]])>0)L.push(p[1]+wan(F[p[0]]))});
+  L.push('總金額'+wan(m.total)+' '+(num(F.down)?'訂金'+wan(F.down):'無訂金')+' 尾款'+wan(m.balance)+(c.balancePaid?'（已收）':''));
+  L.push('');
+  eventsOf(c).forEach(function(e){L.push(fmtDate(e.date)+e.time+' '+e.types.join('+'))});
+  if(c.notes){L.push('');L.push(c.notes)}
+  return L.join('\n');
+}
+function jorteTitle(c){
+  return [c.holder,c.deceased].filter(Boolean).join('/')+(codesOf(c).length?' '+codesOf(c).map(function(k){return k.code}).join('+'):'')+(c.burialDate?'［H'+mdOf(c.burialDate)+'］':'');
+}
+function jorteMemo(c){
+  var m=moneyCalc(c),L=[];
+  if(c.funeral||c.sales||signerOf(c))L.push('禮儀社：'+(c.funeral||'—')+'　業務：'+(c.sales||'—')+(signerOf(c)?'　簽案人：'+signerOf(c):''));
+  L.push('尾款：'+wan(m.balance)+(c.balancePaid?'（已收）':'（未收）')+'　權證：'+(c.deedGiven?'已給':'未給'));
+  eventsOf(c).forEach(function(e){L.push(e.types.join('＋')+'：'+fmtDate(e.date)+e.time)});
+  if(c.notes){L.push('');L.push(c.notes)}
+  return L.join('\n');
+}
+function copyText(text,label){
+  var done=function(){toast('已複製'+label)};
+  var fallback=function(){
+    openSheet('<div class="sbar"><button class="btn" data-action="closecopy">關閉</button></div><div class="fg"><label for="cpt">長按選取全部後複製</label><textarea id="cpt" readonly style="min-height:240px">'+esc(text)+'</textarea></div>','#sheet2');
+    navPush('copy');var t=$('#cpt');t.focus();t.select();
+  };
+  try{navigator.clipboard.writeText(text).then(done,fallback)}catch(e){fallback()}
+}
+
+/* ---------- editor ---------- */
+var BIRTHPLACES=['臺北市','新北市','桃園市','臺中市','臺南市','高雄市','基隆市','新竹市','嘉義市','新竹縣','苗栗縣','彰化縣','南投縣','雲林縣','嘉義縣','屏東縣','宜蘭縣','花蓮縣','臺東縣','澎湖縣','金門縣','連江縣','中國大陸','其他'];
+var RELS=['父','母','夫','妻','子','女','兄','弟','姊','妹','祖父','祖母','孫','媳','婿','岳父','岳母','叔','伯','姑','舅','姨','朋友'];
+function fld(id,label,val,attrs){return '<div class="fg"><label for="'+id+'">'+label+'</label><input id="'+id+'" value="'+esc(val)+'" '+(attrs||'')+'></div>'}
+function dtBlock(key,label,date,ap,time,clearG){
+  return '<div class="dtb"><div class="lbl">'+label+'</div><div class="row2">'
+    +'<div class="fg"><label for="f-'+key+'D">日期（民國.月.日）</label><input class="rd" id="f-'+key+'D" inputmode="numeric" placeholder="115.12.05" autocomplete="off" value="'+esc(rocOf(date))+'"></div>'
+    +'<div class="fg"><label for="f-'+key+'A">上午／下午</label><select id="f-'+key+'A"><option value="">不選</option><option'+(ap==='上午'?' selected':'')+'>上午</option><option'+(ap==='下午'?' selected':'')+'>下午</option></select></div>'
+    +'<div class="fg"><label for="f-'+key+'T">時間（24 小時，如 15:00）</label><input class="tm" id="f-'+key+'T" inputmode="numeric" placeholder="15:00" autocomplete="off" value="'+esc(time)+'"></div>'
+    +'<button type="button" class="btn sm" data-action="cleardate" data-g="'+key+'">清除'+label+'</button></div><div class="hint" id="h-'+key+'D"></div></div>';
+}
+function openEditor(id){
+  var c=id?byId(id):null,isNew=!c;
+  if(isNew)c={signers:['自簽'],signDate:nowLocalInput()};
+  editingId=isNew?null:c.id;clearPending();ocrToken++;if(ocrCtl){try{ocrCtl.abort()}catch(e){}ocrCtl=null}
+  var F=feesOf(c),docs=c.docs||{},rl=relOf(c);
+  var tt=splitTime(c.tempTime,c.tempAP),bt=splitTime(c.burialTime,c.burialAP),lt=splitTime(c.lingTime,c.lingAP);
+  var h='<div class="sbar"><button class="btn" data-action="canceledit">取消</button><div style="font-weight:700">'+(isNew?'新增案件':'編輯案件')+'</div><button class="btn pri" data-action="savecase">儲存</button></div>';
+  h+='<div class="grp" style="margin-top:6px"><h3>訂單圖片</h3><div id="photobox"></div><input type="file" id="f-photo" accept="image/*" hidden>'
+    +'<div class="btnrow" style="margin-top:8px"><button type="button" class="btn pri" id="ocrpick" data-action="ocrpick">上傳訂單並自動辨識</button><button type="button" class="btn" id="ocrrun" data-action="ocrrun" hidden>重新辨識這張照片</button><button type="button" class="btn" id="ocrstop" data-action="ocrstop" hidden>停止辨識</button></div>'
+    +'<div class="hint" id="ocrhint"></div><div class="stampnote" id="photonote"></div>'
+    +'<div class="stampnote"><button type="button" class="lnk" data-action="pickphoto">只更換照片（不辨識）</button></div></div>';
+  h+='<details class="paste"><summary>貼上文字以自動帶入</summary><textarea id="f-paste" placeholder="把整段記錄文字貼在這裡"></textarea><div style="margin-top:8px"><button class="btn" data-action="parse">解析並填入</button></div><div class="hint" id="parsehint"></div></details>';
+  h+='<div class="grp"><h3>權利人</h3>'+fld('f-holder','權利人姓名',c.holder,'autocomplete="off"')
+    +'<div class="row2" style="margin-top:10px">'+fld('f-holderId','身分證字號',c.holderId,'autocomplete="off" autocapitalize="characters" maxlength="10"')+fld('f-phone','行動電話',c.phone,'inputmode="tel" autocomplete="off"')+'</div><div class="hint" id="h-ident"></div>'
+    +'<div style="margin-top:10px">'+fld('f-addr','通訊地址',c.addr,'autocomplete="off"')+'</div></div>';
+  h+='<div class="grp"><h3>位置（可填多個，用空格隔開）</h3>'+POS.map(function(p){return '<div class="fg" style="margin-bottom:10px"><label for="'+p[2]+'">'+p[1]+'</label><input class="pos" id="'+p[2]+'" data-kind="'+p[0]+'" placeholder="'+p[3]+'" autocapitalize="characters" autocomplete="off" value="'+esc(codesOfKind(c,p[0]))+'"><div class="hint" id="h-'+p[2]+'"></div></div>'}).join('')+'</div>';
+  h+='<div class="grp"><h3>往生菩薩</h3>'+fld('f-deceased','往生菩薩姓名',c.deceased,'autocomplete="off"')
+    +'<div class="row2" style="margin-top:10px"><div class="fg"><label for="f-birth">國曆生日（民國.月.日）</label><input class="rd" id="f-birth" inputmode="numeric" placeholder="48.04.18" autocomplete="off" value="'+esc(rocOf(c.birth))+'"><div class="hint" id="h-birth"></div></div>'
+    +'<div class="fg"><label for="f-death">國曆歿日（民國.月.日）</label><input class="rd" id="f-death" inputmode="numeric" placeholder="115.12.04" autocomplete="off" value="'+esc(rocOf(c.death))+'"><div class="hint" id="h-death"></div></div></div>'
+    +'<div style="margin-top:10px">'+fld('f-birthplace','出生地（縣市）',c.birthplace,'list="bpl" autocomplete="off"')+'<datalist id="bpl">'+BIRTHPLACES.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist></div>'
+    +'<div class="row2" style="margin-top:10px">'+fld('f-relDec','亡者是權利人的（如 父）',rl.dec,'list="rll" autocomplete="off"')+fld('f-relHolder','權利人是亡者的（如 子）',rl.holder,'list="rll" autocomplete="off"')+'<datalist id="rll">'+RELS.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist></div><div class="hint" id="h-rel"></div></div>';
+  h+='<div class="grp"><h3>日期與時間</h3>'+dtBlock('bur','安正',c.burialDate,bt.ap,bt.time)+dtBlock('temp','暫放',c.tempDate,tt.ap,tt.time)
+    +'<div class="row2" style="margin-top:6px"><div class="fg"><label for="f-balDate">尾款日期（民國.月.日）</label><input class="rd" id="f-balDate" inputmode="numeric" placeholder="115.12.12" autocomplete="off" value="'+esc(rocOf(c.balDate))+'"><div class="hint" id="h-balDate"></div></div>'
+    +'<div class="fg"><label for="f-formDate">訂單日期（民國.月.日）</label><input class="rd" id="f-formDate" inputmode="numeric" placeholder="115.12.05" autocomplete="off" value="'+esc(rocOf(c.formDate))+'"><div class="hint" id="h-formDate"></div></div></div></div>';
+  h+='<div class="grp"><h3>文件（勾選＝有狀況，右邊填「缺」或「OK」）</h3><div class="panel docp">'+DOCS.map(function(p){var d=docs[p[0]]||{};return '<div class="docrow"><label class="ck"><input type="checkbox" class="doc-on" data-k="'+p[0]+'"'+(d.on?' checked':'')+'>'+p[1]+'</label><span class="dsep">：</span><input class="doc-n" data-k="'+p[0]+'" placeholder="缺／OK" value="'+esc(d.note||'')+'"></div>'}).join('')+'</div></div>';
+  h+='<div class="grp"><h3>費用明細（單位：萬元，只能輸入數字，例如 2.5）</h3><div class="feegrid">'
+    +FEE_ITEMS.map(function(p){return '<div class="fg"><label for="fe-'+p[0]+'">'+p[1]+'</label><div class="unit"><input class="fee" id="fe-'+p[0]+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F[p[0]]))+'"><span>萬</span></div></div>'}).join('')
+    +'<div class="fg"><label for="fe-total">總金額（自動加總，可手動改）</label><div class="unit"><input class="fee" id="fe-total" data-auto="'+((isNew||F.total===feeSum(F))?'1':'0')+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.total))+'"><span>萬</span></div></div>'
+    +'<div class="fg"><label for="fe-down">訂金金額</label><div class="unit"><input class="fee" id="fe-down" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.down))+'"><span>萬</span></div></div>'
+    +'<div class="fg"><label for="fe-balance">尾款金額（自動計算，可手動改）</label><div class="unit"><input class="fee" id="fe-balance" data-auto="'+((isNew||F.balance===Math.max(0,F.total-F.down))?'1':'0')+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.balance))+'"><span>萬</span></div></div></div><div class="hint" id="feehint"></div>'
+    +'<label class="ck"><input type="checkbox" id="f-paid"'+(c.balancePaid?' checked':'')+'>尾款已收齊</label><label class="ck"><input type="checkbox" id="f-deed"'+(c.deedGiven?' checked':'')+'>權證已給</label></div>';
+  h+='<div class="grp"><h3>備註</h3><div class="fg"><label for="f-notes">可自由輸入文字</label><textarea id="f-notes">'+esc(c.notes)+'</textarea></div></div>';
+  h+='<details class="paste" style="margin-top:20px"'+((c.funeral||c.sales||c.lingDate||c.raw)?' open':'')+'><summary>其他欄位（禮儀社、業務、簽案人、安靈、簽約時間、原始文字）</summary>'
+    +'<div class="row2" style="margin-top:10px">'+fld('f-funeral','禮儀社',c.funeral,'autocomplete="off"')+fld('f-sales','業務',c.sales,'autocomplete="off"')+'</div>'
+    +'<div class="fg" style="margin-top:10px"><span class="lbl">簽案人（可複選，再點一次取消）</span><div class="seg" id="signseg"></div><input id="f-signother" placeholder="輸入姓名" autocomplete="off" hidden></div>'
+    +'<div style="margin-top:10px">'+fld('f-sign','簽約時間',c.signDate,'type="datetime-local"')+'</div><div class="stampnote">'+(isNew?'按儲存時，會自動記下目前的日期與時間。':'系統記錄於 '+esc(fmtDT(c.createdAt))+(c.history&&c.history.length?'；最後編輯 '+esc(fmtDT(c.updatedAt)):''))+'</div>'
+    +'<div style="margin-top:10px">'+dtBlock('ling','安靈',c.lingDate,lt.ap,lt.time)+'</div>'
+    +'<div class="fg" style="margin-top:10px"><label for="f-raw">原始純文字（選填）</label><textarea id="f-raw" style="min-height:80px">'+esc(c.raw)+'</textarea></div></details>';
+  openSheet(h);sheetMode='edit';
+  signSet={};var others=[];
+  signersOf(c).forEach(function(n){if(SIGNERS.indexOf(n)>=0)signSet[n]=true;else others.push(n)});
+  signOtherOn=others.length>0;signOther=others.join('、');
+  paintSigner();paintPhoto();refreshAllHints();recomputeFees();
+}
+function val(id){var e=$('#'+id);return e?e.value.trim():''}
+var badFields=[];
+function dval(id,label){var v=val(id);if(!v)return '';var iso=rocParse(v);if(!iso)badFields.push(label);return iso}
+function tval(key,label){
+  var raw=val('f-'+key+'T'),t=normTime(raw),ap=val('f-'+key+'A');
+  if(t===null){badFields.push(label+'時間');t=''}
+  if(t&&!ap)ap=apOfHour(+t.slice(0,2));
+  return {time:t,ap:ap};
+}
+function posList(){
+  var out=[];
+  POS.forEach(function(p){String(val(p[2])).toUpperCase().split(/[\s、,，+＋]+/).filter(Boolean).forEach(function(cd){out.push({code:cd,kind:p[0],price:0,mgmt:0})})});
+  return out;
+}
+function feeVal(id){return fromWan($('#'+id)?$('#'+id).value:'')}
+function collectFees(){
+  var f={};FEE_ITEMS.forEach(function(p){f[p[0]]=feeVal('fe-'+p[0])});
+  f.total=feeVal('fe-total');f.down=feeVal('fe-down');f.balance=feeVal('fe-balance');return f;
+}
+function collectDocs(){
+  var o={};DOCS.forEach(function(p){
+    var on=$('.doc-on[data-k="'+p[0]+'"]'),n=$('.doc-n[data-k="'+p[0]+'"]');
+    o[p[0]]={on:!!(on&&on.checked),note:n?n.value.trim():''};
+  });return o;
+}
+function collect(){
+  badFields=[];
+  var codes=posList(),F=collectFees(),sum=feeSum(F);
+  var tb=tval('temp','暫放'),bb=tval('bur','安正'),lb=tval('ling','安靈');
+  return {
+    holder:val('f-holder'),holderId:val('f-holderId').toUpperCase(),phone:val('f-phone'),addr:val('f-addr'),
+    deceased:val('f-deceased'),birth:dval('f-birth','生日'),death:dval('f-death','歿日'),birthplace:val('f-birthplace'),
+    relDec:val('f-relDec'),relHolder:val('f-relHolder'),
+    funeral:val('f-funeral'),sales:val('f-sales'),
+    codes:codes,code:(codes[0]||{}).code||'',kind:(codes[0]||{}).kind||'',signDate:val('f-sign'),
+    tempDate:dval('f-tempD','暫放日期'),tempTime:tb.time,tempAP:tb.ap,
+    burialDate:dval('f-burD','安正日期'),burialTime:bb.time,burialAP:bb.ap,
+    lingDate:dval('f-lingD','安靈日期'),lingTime:lb.time,lingAP:lb.ap,
+    balDate:dval('f-balDate','尾款日期'),formDate:dval('f-formDate','訂單日期'),
+    docs:collectDocs(),fees:F,
+    price:F.tower+F.lotus,mgmt:F.mgmt,deposit:F.down,discount:Math.max(0,sum-F.total),
+    balancePaid:$('#f-paid').checked,deedGiven:$('#f-deed').checked,signers:curSigners(),signer:curSigners().join('、'),mine:curSigners().indexOf('自簽')>=0,
+    notes:$('#f-notes').value.replace(/\s+$/,''),raw:$('#f-raw').value.trim()
+  };
+}
+function posHint(inp){
+  var el=$('#h-'+inp.id),kind=inp.dataset.kind;if(!el)return;
+  var toks=inp.value.toUpperCase().split(/[\s、,，+＋]+/).filter(Boolean),lines=[],warn=false;
+  toks.forEach(function(cd){
+    var p=parseCode(cd);
+    if(!p||!p.desc){lines.push(cd+'：無法判讀位置，仍可儲存');return}
+    var ok=p.kind===kind||(kind==='暫寄一年塔位'&&p.kind==='塔位');
+    if(!ok){warn=true;lines.push(cd+'：這看起來是「'+p.kind+'」的代碼，請確認放對欄位')}
+    else lines.push(p.desc+(p.warn?'\n⚠ '+p.warn:''));
+    if(p.warn)warn=true;
+  });
+  el.style.color=warn?'var(--red)':'var(--jade)';el.style.whiteSpace='pre-line';el.textContent=lines.join('\n');
+}
+function dateHint(inp){
+  var el=$('#h-'+inp.id);if(!el)return;var v=inp.value.trim();
+  if(!v){el.textContent='';return}
+  var iso=rocParse(v);
+  if(!iso){el.style.color='var(--red)';el.textContent='日期格式不對，請輸入 民國.月.日，例如 115.12.05';return}
+  el.style.color='var(--jade)';el.textContent='國曆'+rocOf(iso)+'（週'+WD[parseISO(iso).getDay()]+'）';
+}
+function identHint(){
+  var el=$('#h-ident');if(!el)return;var id=val('f-holderId').toUpperCase(),ph=val('f-phone').replace(/[\s-]/g,''),m=[];
+  if(id&&!checkTwId(id))m.push('身分證字號檢查碼不正確，請對照原單確認');
+  if(ph&&!/^09\d{8}$/.test(ph))m.push('行動電話不是 10 碼的 09 開頭號碼，請確認');
+  el.style.color='var(--red)';el.textContent=m.join('\n');el.style.whiteSpace='pre-line';
+}
+function relHint(){
+  var el=$('#h-rel');if(!el)return;var a=val('f-relDec'),b=val('f-relHolder');
+  el.style.color='var(--jade)';el.innerHTML=(a||b)?'顯示為：'+esc(a)+(b?'<u>'+esc(b)+'</u>':'')+'（底線代表權利人）':'';
+}
+function refreshAllHints(){
+  document.querySelectorAll('.pos').forEach(posHint);
+  document.querySelectorAll('.rd').forEach(dateHint);
+  identHint();relHint();
+}
+function recomputeFees(){
+  var F=collectFees(),sum=feeSum(F),tot=$('#fe-total'),bal=$('#fe-balance');if(!tot||!bal)return;
+  if(tot.dataset.auto==='1'){tot.value=toWan(sum);F.total=sum}
+  if(bal.dataset.auto==='1'){var b=Math.max(0,F.total-F.down);bal.value=toWan(b);F.balance=b}
+  var hh=$('#feehint');if(!hh)return;var msg=[];
+  if(F.total!==sum)msg.push('明細加總是 '+wan(sum)+'，與總金額不同（若有折讓這是正常的）');
+  if(F.balance!==Math.max(0,F.total-F.down))msg.push('總金額 − 訂金 = '+wan(Math.max(0,F.total-F.down))+'，與尾款不同，請確認');
+  hh.style.color=msg.length?'var(--amber)':'var(--jade)';hh.style.whiteSpace='pre-line';
+  hh.textContent=msg.length?msg.join('\n'):'加總 '+wan(sum)+'　尾款 '+wan(F.balance);
+}
+function setVal(id,v){var e=$('#'+id);if(e&&v!=null)e.value=v}
+function setDateField(prefix,iso,ap,time){
+  setVal(prefix+'D',rocOf(iso));var st=splitTime(time,ap);setVal(prefix+'A',st.ap);setVal(prefix+'T',st.time);
+}
+function applyParsed(p){
+  ['holder','deceased','funeral','sales'].forEach(function(k){if(p[k])setVal('f-'+k,p[k])});
+  if(p.codes&&p.codes.length){
+    var by={'塔位':[],'永久牌位':[],'暫寄一年牌位':[],'暫寄一年塔位':[]},pr={tower:0,lotus:0,cardTemp:0},mg=0;
+    p.codes.forEach(function(k){var kd=by[k.kind]?k.kind:'塔位';by[kd].push(k.code);
+      if(kd==='塔位')pr.tower+=num(k.price);else if(kd==='永久牌位')pr.lotus+=num(k.price);else if(kd==='暫寄一年牌位')pr.cardTemp+=num(k.price);mg+=num(k.mgmt)});
+    POS.forEach(function(q){if(by[q[0]].length)setVal(q[2],by[q[0]].join(' '))});
+    if(pr.tower)setVal('fe-tower',toWan(pr.tower));if(pr.lotus)setVal('fe-lotus',toWan(pr.lotus));if(pr.cardTemp)setVal('fe-cardTemp',toWan(pr.cardTemp));
+    if(mg)setVal('fe-mgmt',toWan(mg));
+  }
+  if(p.deposit!=null)setVal('fe-down',toWan(p.deposit));
+  if(p.tempDate)setDateField('f-temp',p.tempDate,'',p.tempTime||'');
+  if(p.lingDate)setDateField('f-ling',p.lingDate,'',p.lingTime||'');
+  if(p.burialDate)setDateField('f-bur',p.burialDate,'',p.burialTime||'');
+  if(p.notes)setVal('f-notes',p.notes);
+  if(p.raw)setVal('f-raw',p.raw);
+  var tot=$('#fe-total'),bal=$('#fe-balance');
+  if(p.discount){var sum=feeSum(collectFees());tot.dataset.auto='0';tot.value=toWan(Math.max(0,sum-num(p.discount)))}else tot.dataset.auto='1';
+  bal.dataset.auto='1';
+  recomputeFees();refreshAllHints();
+  var ph=$('#parsehint');
+  if(ph){
+    var b2=feeVal('fe-balance');
+    if(p.balance!=null&&p.balance!==b2){ph.style.color='var(--red)';ph.textContent='⚠ 文字裡寫的尾款是 '+money(p.balance)+'，系統算出 '+money(b2)+'，請確認金額是否有漏。'}
+    else{ph.style.color='var(--jade)';ph.textContent='✓ 尾款 '+money(b2)+(p.balance!=null?'，與文字相符。':'，請確認。')}
+  }
+}
+var signSet={},signOtherOn=false,signOther='';
+function paintSigner(){
+  var seg=$('#signseg');if(!seg)return;
+  var cur=$('#f-signother');if(cur&&signOtherOn)signOther=cur.value;
+  seg.innerHTML=SIGNERS.map(function(n){return '<button type="button" data-action="sign" data-v="'+n+'" aria-pressed="'+(!!signSet[n])+'">'+n+'</button>'}).join('')
+    +'<button type="button" data-action="sign" data-v="其他" aria-pressed="'+signOtherOn+'">其他：</button>';
+  var inp=$('#f-signother');inp.hidden=!signOtherOn;inp.value=signOther;
+}
+function curSigners(){
+  var out=SIGNERS.filter(function(n){return signSet[n]});
+  if(signOtherOn)(val('f-signother')||'').split(/[、,，]/).forEach(function(x){x=x.trim();if(x&&out.indexOf(x)<0)out.push(x)});
+  return out;
+}
+var saving=false,pendingPhoto=null,ocrAfterPick=false;
+function clearPending(){if(pendingPhoto){try{URL.revokeObjectURL(pendingPhoto.url)}catch(e){}pendingPhoto=null}}
+function setPending(file){clearPending();pendingPhoto={file:file,url:URL.createObjectURL(file)};paintPhoto()}
+function prepImage(file){
+  if(/^image\/(jpeg|png|webp|gif)$/.test(file.type)&&file.size<=6*1048576)return Promise.resolve(file);
+  return new Promise(function(res,rej){
+    var img=new Image(),u=URL.createObjectURL(file);
+    img.onload=function(){
+      var sc=Math.min(1,2600/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');
+      cv.width=Math.max(1,Math.round(img.naturalWidth*sc));cv.height=Math.max(1,Math.round(img.naturalHeight*sc));
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+      cv.toBlob(function(b){b?res(b):rej({code:'decode'})},'image/jpeg',0.9);
+    };
+    img.onerror=function(){URL.revokeObjectURL(u);rej({code:'decode'})};
+    img.src=u;
+  });
+}
+function paintPhoto(){
+  var box=$('#photobox'),note=$('#photonote'),rb=$('#ocrrun');if(!box)return;
+  var c=editingId?byId(editingId):null,ph=c&&c.photo;
+  if(pendingPhoto){
+    box.innerHTML='<div class="photo ro"><img src="'+pendingPhoto.url+'" alt="新照片預覽"></div>';
+    note.textContent='已選好新照片。按右上角「儲存」後才會上傳'+(ph?'，並取代目前的照片。':'。');
+  }else if(ph&&ph.id){
+    box.innerHTML='<div class="photo ro"><img class="phimg" src="/_blob/'+esc(ph.id)+'" alt="訂單照片"></div>';
+    note.textContent='首次上傳 '+fmtDT(ph.first||ph.at)+(ph.n>1?'；最近一次重新上傳 '+fmtDT(ph.at):'');
+  }else{
+    box.innerHTML='<p class="muted pad">尚未上傳訂單照片。</p>';note.textContent='';
+  }
+  if(rb)rb.hidden=!(sampler&&(pendingPhoto||(ph&&ph.id))&&!ocrCtl);
+  var pk=$('#ocrpick');if(pk)pk.hidden=!sampler||!!ocrCtl;
+  var sp=$('#ocrstop');if(sp)sp.hidden=!ocrCtl;
+}
+var OCR_FIELDS={holder:'f-holder',holderId:'f-holderId',phone:'f-phone',addr:'f-addr',deceased:'f-deceased',birthplace:'f-birthplace'};
+function ocrPrompt(n){
+  return '你是台灣納骨塔「訂購/服務申請單」的資料輸入員。'+(n>1?'附上的 '+n+' 張圖片是同一張單子由上到下依序切成的段落（相鄰段落有少量重疊），請合併閱讀、重疊處不要重複。':'附上的是一張單子的照片。')
+  +'單上多為手寫字，請逐字仔細辨識。看不清楚或空白的欄位一律填 null，不可猜測或編造；沒把握的欄位請把欄位名稱列入 uncertain。\n'
+  +'只輸出一個 JSON 物件，不要任何說明文字，格式如下：\n'
+  +'{\n'
+  +'"formDate":{"y":民國年或null,"m":月,"d":日}, // 單據右上角的日期\n'
+  +'"holder":"權利人姓名","holderId":"身分證字號(英文字母+9碼數字)","phone":"行動電話(只留數字)","addr":"通訊地址(不含郵遞區號框)",\n'
+  +'"tower":POS,"lotus":POS,"tempCard":POS,"tempTower":POS, // 塔位位置、蓮(牌)位位置、暫放牌位、暫放塔位；整格空白就填 null\n'
+  +'"deceased":"祿位/往生者姓名","birth":{"y":民國年,"m":月,"d":日},"death":{"y":民國年,"m":月,"d":日},"birthplace":"出生地(縣市)","relation":"與亡者關係，照單上寫的字，如 父子",\n'
+  +'"entry":{"y":null或民國年,"m":月,"d":日,"ap":"上午"或"下午"或null,"h":時或null,"min":分或null}, // 「進塔日期」國曆欄位(即安正日期)\n'
+  +'"temp":{同上}, // 「暫放日期」國曆欄位\n'
+  +'"docs":{"id":DOC,"cremation":DOC,"transfer":DOC,"deed":DOC,"assign":DOC}, // 權利人身分證/火化證明/遷葬(移)證明/權狀/讓渡書\n'
+  +'"notes":"備註欄手寫內容，原樣轉錄","extra":["表格以外的其他手寫註記，例如 尾款旁的加註、塔上完款"],\n'
+  +'"fees":{"tower":元,"transfer":元,"locate":元,"reissue":元,"entry":元,"mgmt":元,"nameplate":元,"lotus":元,"towerTemp":元,"cardTemp":元,"bond":元,"rice":元,"festival":元,"total":元,"down":元,"balance":元},\n'
+  +'"balDate":{"y":民國年,"m":月,"d":日}, // 尾款日期\n'
+  +'"salesperson":"業務員簽章或經手人姓名",\n'
+  +'"uncertain":["holderId","phone",...]\n'
+  +'}\n'
+  +'規則：\n'
+  +'1. POS 格式：{"text":"單上寫的原文","floor":"樓層或廳名，如 6F仰德 或 觀音殿5樓","area":"東/西/南/北(位置所在的區方位)","zone":區數字或null,"layer":層數字,"no":號碼數字,"facing":"坐向 東/西/南/北 或 null","paren":"位置旁括號內的原文，如 (ES)，沒有則 null"}。塔位的「區」是 zone(例 東13區 → area 東、zone 13)；蓮位/牌位沒有 zone 就填 null。\n'
+  +'2. DOC 格式：{"checked":方框有打勾或有寫字為 true、空白或被橫線劃掉為 false,"note":"方框旁手寫的字，如 缺 或 OK，沒有則 null"}。被劃掉的項目 checked 一律 false。\n'
+  +'3. 金額欄位請轉成整數「元」(阿拉伯數字)；金額若寫國字大寫(壹拾伍萬…)也請換算，並與阿拉伯數字互相核對，兩者不一致時以國字為準並列入 uncertain。空白的費用項目填 null。「合計」填入 fees.total 之外不需另外輸出。總金額、訂金、尾款分別對應 fees.total、fees.down、fees.balance。\n'
+  +'4. 日期欄位若只寫月日沒寫年，y 填 null。時間若寫「下午3時」，ap 填下午、h 填 3(不要自行轉成 24 小時)。\n'
+  +'5. 身分證字號第一碼是英文字母，請特別小心字母與數字的混淆(如 O/0、I/1、B/8、S/5)；電話請逐位確認。';
+}
+function ocrDate(o,refIso,roll){
+  if(!o||!o.m||!o.d)return '';
+  var y=Number(o.y),m=Number(o.m),d=Number(o.d);
+  if(y){if(y<1911)y+=1911}
+  else{
+    var ref=refIso?parseISO(refIso):new Date();y=ref.getFullYear();
+    if(roll&&m<ref.getMonth()+1)y++;
+  }
+  var dt=new Date(y,m-1,d);return (dt.getMonth()===m-1&&dt.getDate()===d)?isoOf(dt):'';
+}
+function ocrTime(o){
+  if(!o)return {ap:'',time:''};
+  var h=o.h==null||o.h===''?null:Number(o.h),mi=o.min==null||o.min===''?0:Number(o.min),ap=o.ap==='上午'||o.ap==='下午'?o.ap:'';
+  if(h==null||isNaN(h)||h<0||h>23)return {ap:ap,time:''};
+  if(ap==='下午'&&h<12)h+=12;
+  if(ap==='上午'&&h===12)h=0;
+  return {ap:ap||apOfHour(h),time:pad2(h)+':'+pad2(isNaN(mi)?0:mi)};
+}
+function ocrMark(el,flag){if(!el)return;el.classList.add(flag||'ai')}
+function applyOCR(r){
+  if(!r||typeof r!=='object'||Array.isArray(r))throw {code:'invalid_json'};
+  var unc=(Array.isArray(r.uncertain)?r.uncertain:[]).map(String),filled=0,warns=[];
+  function put(id,v,key){
+    if(v==null||String(v).trim()==='')return;var e=$('#'+id);if(!e)return;
+    e.value=String(v).trim();e.classList.remove('ai','unc');ocrMark(e,unc.indexOf(key)>=0?'unc':'ai');filled++;
+  }
+  ['holder','holderId','phone','addr','deceased','birthplace'].forEach(function(k){
+    var v=r[k];if(k==='holderId'&&v)v=String(v).toUpperCase().replace(/[^A-Z0-9]/g,'');if(k==='phone'&&v)v=String(v).replace(/[^\d]/g,'');
+    put(OCR_FIELDS[k],v,k);
+  });
+  var formIso=ocrDate(r.formDate,'',false);
+  if(formIso)put('f-formDate',rocOf(formIso),'formDate');
+  var ref=formIso||todayISO();
+  [['tower','f-pos-t','塔位'],['lotus','f-pos-l','永久牌位'],['tempCard','f-pos-c','暫寄一年牌位'],['tempTower','f-pos-q','暫寄一年塔位']].forEach(function(p){
+    var o=r[p[0]];if(!o||typeof o!=='object')return;
+    var code=buildPosCode(p[2],o);
+    if(code){put(p[1],code,p[0]);if(o.paren&&!o.facing&&/^\(?[EWSN]{2}\)?$/i.test(String(o.paren).trim()))warns.push('位置旁寫了 '+o.paren+'，我當成坐向「'+code.replace(/^[A-Z0-9]+/,'')+'」，請核對')}
+    else if(o.text){put(p[1],'',p[0]);warns.push(p[2]+'位置單上寫「'+o.text+'」，無法轉成代碼，請手動輸入');}
+  });
+  if(r.birth){var bi=ocrDate(r.birth,'',false);if(bi)put('f-birth',rocOf(bi),'birth')}
+  if(r.death){var di=ocrDate(r.death,'',false);if(di)put('f-death',rocOf(di),'death')}
+  function evPut(prefix,o,key){
+    if(!o)return;var iso=ocrDate(o,ref,true),t=ocrTime(o);
+    if(iso){put(prefix+'D',rocOf(iso),key);if(t.ap){put(prefix+'A',t.ap,key)}if(t.time)put(prefix+'T',t.time,key)}
+    else if(t.time||t.ap){if(t.ap)put(prefix+'A',t.ap,key);if(t.time)put(prefix+'T',t.time,key)}
+  }
+  evPut('f-bur',r.entry,'entry');evPut('f-temp',r.temp,'temp');
+  var bd=ocrDate(r.balDate,ref,true);if(bd)put('f-balDate',rocOf(bd),'balDate');
+  if(typeof r.relation==='string'&&r.relation.trim()){
+    var rs=r.relation.replace(/\s/g,'');
+    if(rs.length>=2){put('f-relDec',rs.slice(0,-1),'relation');put('f-relHolder',rs.slice(-1),'relation')}
+  }
+  if(r.docs&&typeof r.docs==='object'){
+    DOCS.forEach(function(p){
+      var d=r.docs[p[0]];if(!d||typeof d!=='object')return;
+      var on=$('.doc-on[data-k="'+p[0]+'"]'),n=$('.doc-n[data-k="'+p[0]+'"]');if(!on||!n)return;
+      on.checked=!!d.checked;n.value=d.checked&&d.note?String(d.note).trim():'';
+      if(d.checked&&!n.value)n.value='缺';
+      ocrMark(n.parentNode,'ai');filled++;
+    });
+  }
+  var nt=[];if(r.notes)nt.push(String(r.notes).trim());
+  if(Array.isArray(r.extra))r.extra.forEach(function(x){if(x&&String(x).trim())nt.push(String(x).trim())});
+  if(nt.length){var cur=val('f-notes');put('f-notes',(cur?cur+'\n':'')+nt.join('\n'),'notes')}
+  if(r.salesperson)put('f-sales',r.salesperson,'salesperson');
+  var fe=r.fees&&typeof r.fees==='object'?r.fees:{};
+  FEE_ITEMS.forEach(function(p){var v=Number(fe[p[0]]);if(v>0)put('fe-'+p[0],toWan(Math.round(v)),'fee_'+p[0])});
+  ['total','down','balance'].forEach(function(k){
+    var v=Number(fe[k]);if(!(v>=0)||fe[k]==null)return;
+    var e=$('#fe-'+k);if(!e)return;
+    e.value=v?toWan(Math.round(v)):'';e.classList.remove('ai','unc');ocrMark(e,unc.indexOf('fee_'+k)>=0?'unc':'ai');filled++;
+    if(k!=='down')e.dataset.auto='0';
+  });
+  recomputeFees();refreshAllHints();
+  var F=collectFees(),sum=feeSum(F);
+  if(F.total&&sum&&F.total!==sum)warns.push('費用明細加總 '+wan(sum)+'，但總金額是 '+wan(F.total)+'，請核對');
+  if(F.total&&F.balance!==F.total-F.down)warns.push('總金額 − 訂金 ≠ 尾款，請核對金額');
+  var hid=val('f-holderId');if(hid&&!checkTwId(hid))warns.push('身分證字號檢查碼不正確，可能有字認錯');
+  var ph=val('f-phone');if(ph&&!/^09\d{8}$/.test(ph))warns.push('行動電話不是 10 碼，請核對');
+  var oh=$('#ocrhint');
+  if(oh){
+    oh.style.color=warns.length?'var(--amber)':'var(--jade)';oh.style.whiteSpace='pre-line';
+    oh.textContent='已辨識並填入 '+filled+' 項（橘框＝辨識結果，紅框＝沒把握）。請逐項檢查、修改後再按右上角「儲存」。'+(warns.length?'\n⚠ '+warns.join('\n⚠ '):'');
+  }
+  return filled;
+}
+function ocrSlices(file,max){
+  return prepImage(file).then(function(b){return new Promise(function(res){
+    if(max<2)return res([b]);
+    var img=new Image(),u=URL.createObjectURL(b);
+    img.onload=function(){
+      var W=img.naturalWidth,H=img.naturalHeight,n=max>=3?3:2,portrait=H>=W,L=portrait?H:W,seg=L/n*1.12,step=(L-seg)/(n-1),outs=[],i=0;
+      (function next(){
+        if(i>=n){URL.revokeObjectURL(u);return res(outs)}
+        var s0=Math.round(i*step),s1=Math.min(L,Math.round(s0+seg)),sw=portrait?W:s1-s0,sh=portrait?s1-s0:H;
+        var cv=document.createElement('canvas');cv.width=sw;cv.height=sh;
+        cv.getContext('2d').drawImage(img,portrait?0:s0,portrait?s0:0,sw,sh,0,0,sw,sh);
+        cv.toBlob(function(x){outs.push(x||b);i++;next()},'image/jpeg',0.92);
+      })();
+    };
+    img.onerror=function(){URL.revokeObjectURL(u);res([b])};
+    img.src=u;
+  })});
+}
+function ocrFileNow(){
+  if(pendingPhoto)return Promise.resolve(pendingPhoto.file);
+  var c=editingId?byId(editingId):null;
+  if(c&&c.photo&&c.photo.id)return fetch('/_blob/'+c.photo.id).then(function(r){if(!r.ok)throw 0;return r.blob()});
+  return Promise.reject({code:'nophoto'});
+}
+function runOCR(){
+  if(!sampler){toast('這個環境不能使用自動辨識，請手動輸入');return}
+  if(ocrCtl)return;
+  var oh=$('#ocrhint'),tok=++ocrToken;
+  ocrCtl=new AbortController();paintPhoto();
+  if(oh){oh.style.color='var(--muted)';oh.textContent='辨識中，請稍候（約 10～30 秒）…'}
+  var lim=sampler.limits?sampler.limits().catch(function(){return null}):Promise.resolve(null);
+  ocrFileNow().then(function(file){
+    return lim.then(function(l){
+      if(l&&!l.images)throw {code:'images_unavailable'};
+      return ocrSlices(file,Math.min(3,(l&&l.images&&l.images.maxCount)||1));
+    });
+  }).then(function(blobs){
+    return sampler.json(ocrPrompt(blobs.length),{images:blobs,signal:ocrCtl.signal,modelTier:'default',onText:function(u){var h=$('#ocrhint');if(h&&tok===ocrToken)h.textContent='辨識中，已讀取 '+u.text.length+' 字…'}});
+  }).then(function(r){
+    if(tok!==ocrToken||!$('#f-holder'))return;
+    applyOCR(r);
+  }).catch(function(e){
+    var code=e&&e.code,name=e&&e.name,msg;
+    if(name==='AbortError'||code==='aborted'||code==='cancelled')msg='已停止辨識。';
+    else if(code==='not_granted')msg='你沒有允許使用辨識功能，所以無法自動辨識，請手動輸入。';
+    else if(code==='no_key')msg='請先到「設定」貼上 Anthropic API 金鑰，才能自動辨識。';
+    else if(code==='bad_key')msg='API 金鑰不被接受，請到「設定」確認金鑰是否正確。';
+    else if(code==='image_rejected')msg='這張圖片無法辨識，請換一張較清楚、完整的照片。';
+    else if(code==='images_unavailable')msg='目前這個環境不支援圖片辨識，請手動輸入。';
+    else if(code==='rate_limited')msg='辨識太頻繁，請稍等一下再按。';
+    else if(code==='invalid_json')msg='辨識結果格式有誤，請再按一次「重新辨識」。';
+    else if(code==='refused')msg='辨識被拒絕，請手動輸入。';
+    else if(code==='nophoto')msg='請先上傳照片。';
+    else msg='辨識失敗，請手動輸入，或稍後再試一次。';
+    var h=$('#ocrhint');if(h&&tok===ocrToken){h.style.color='var(--red)';h.textContent=msg}
+  }).then(function(){if(tok===ocrToken){ocrCtl=null;paintPhoto()}});
+}
+function doSave(){
+  if(saving)return;
+  var d=collect();
+  if(badFields.length){toast('這些欄位格式不對：'+badFields.join('、'),3600);return}
+  if(!d.holder&&!d.deceased&&!d.code){toast('請至少填一個姓名或位置');return}
+  var base=editingId?byId(editingId):null,c=Object.assign({},base||{},d),isNew=!c.id,pend=pendingPhoto;
+  if(isNew){c.id=newId();c.createdAt=new Date().toISOString()}
+  var ch=isNew?[]:changedLabels(base,c);
+  if(!isNew&&!ch.length&&!pend){toast('沒有變更');afterSave(c.id,false);return}
+  var prev=base&&base.photo;
+  function finish(){
+    if(!isNew)c.history=(base.history||[]).concat([{t:new Date().toISOString(),c:ch}]).slice(-50);
+    saveCase(c).then(function(ok){
+      if(!ok)return;
+      toast('已儲存');
+      if(prev&&c.photo&&prev.id!==c.photo.id&&assets)assets.delete(prev.id).catch(function(){});
+    });
+    afterSave(c.id,isNew);
+  }
+  if(!pend){finish();return}
+  if(!assets){toast('目前無法上傳照片（需要有編輯權限的帳號）');return}
+  saving=true;toast('照片上傳中，請稍候…');
+  prepImage(pend.file).then(function(b){return assets.upload(b,{type:b.type||'image/jpeg'})}).then(function(r){
+    var now=new Date().toISOString();
+    c.photo={id:r.id,at:now,first:(prev&&(prev.first||prev.at))||now,type:r.contentType,size:r.sizeBytes,n:((prev&&prev.n)||(prev?1:0))+1};
+    if(!isNew)ch.push(prev?'照片：重新上傳':'照片：新增');
+    saving=false;finish();
+  }).catch(function(e){
+    saving=false;
+    toast(e&&e.code==='decode'?'這張照片無法讀取，請改選 JPG 或 PNG':e&&e.code==='too_large'?'照片太大，請選小一點的':e&&e.code==='quota_or_state'?'照片儲存空間已滿':'照片上傳失敗，請再試一次');
+  });
+}
+/* lightbox */
+function openLightbox(){
+  var c=byId(curId);if(!c||!c.photo)return;
+  var el=$('#lb');
+  el.innerHTML='<div class="lb-bar"><button class="btn" data-action="lbclose">關閉</button><div class="lb-cap">'+esc(namesOf(c))+'　'+esc(fmtDT(c.photo.at))+'</div><button class="btn" data-action="lbdl">下載圖片</button></div>'
+    +'<div class="lb-body" id="lbbody"><img id="lbimg" src="/_blob/'+esc(c.photo.id)+'" alt="案件照片"></div>';
+  el.hidden=false;
+}
+function closeLightbox(){$('#lb').hidden=true;$('#lb').innerHTML=''}
+function downloadPhoto(){
+  var c=byId(curId);if(!c||!c.photo)return;
+  var t=c.photo.type||'image/jpeg',ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'}[t]||'jpg';
+  var name=(namesOf(c)+'_'+((codesOf(c)[0]||{}).code||'照片')).replace(/[\\\/:*?"<>|\s]+/g,'_')+'_'+stamp()+'.'+ext;
+  fetch('/_blob/'+c.photo.id).then(function(r){if(!r.ok)throw 0;return r.blob()}).catch(function(){
+    var im=$('#lbimg');
+    return new Promise(function(res,rej){
+      try{var cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);cv.toBlob(function(b){b?res(b):rej()},'image/jpeg',0.95)}catch(e){rej(e)}
+    });
+  }).then(function(b){saveFile(name,b)}).catch(function(){toast('無法下載，請長按圖片選擇儲存')});
+}
+/* ---------- import / export ---------- */
+function csvCell(v){v=String(v==null?'':v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function stamp(){return todayISO().replace(/-/g,'')}
+function saveFile(name,data){
+  if(!dl){toast('這個環境無法下載檔案');return}
+  dl.save({filename:name,data:data}).then(function(){toast('已儲存檔案')}).catch(function(e){if(!e||e.code!=='declined')toast('無法儲存檔案')});
+}
+function exportCSV(){
+  var head=['記錄時間','最後編輯','訂單日期','權利人','身分證字號','行動電話','通訊地址','塔位位置','蓮位位置','暫牌一年位置','暫塔一年位置','往生菩薩','國曆生日','國曆歿日','出生地','與權利人關係','安正','暫放','尾款日期','權利人身分證','火化證明','遷移證明','權狀','讓渡書'].concat(FEE_ITEMS.map(function(p){return p[1]+'(元)'})).concat(['總金額(元)','訂金金額(元)','尾款金額(元)','尾款已收','權證已給','禮儀社','業務','簽案人','備註']);
+  var rows=cases.slice().sort(function(a,b){return sortKey(a)<sortKey(b)?1:-1}).map(function(c){
+    var m=moneyCalc(c),F=feesOf(c),dc=c.docs||{};
+    return [fmtDT(c.createdAt),(c.history&&c.history.length)?fmtDT(c.updatedAt):'',fmtDate(c.formDate),c.holder,c.holderId,c.phone,c.addr,codesOfKind(c,'塔位'),codesOfKind(c,'永久牌位'),codesOfKind(c,'暫寄一年牌位'),codesOfKind(c,'暫寄一年塔位'),c.deceased,fmtDate(c.birth),fmtDate(c.death),c.birthplace,relText(c),fmtEv(c.burialDate,c.burialTime,c.burialAP),fmtEv(c.tempDate,c.tempTime,c.tempAP),fmtDate(c.balDate)]
+      .concat(DOCS.map(function(p){return docLine(c,p[0],p[1])}))
+      .concat(FEE_ITEMS.map(function(p){return num(F[p[0]])}))
+      .concat([m.total,num(F.down),m.balance,c.balancePaid?'是':'否',c.deedGiven?'是':'否',c.funeral,c.sales,signerOf(c),c.notes]).map(csvCell).join(',');
+  });
+    saveFile('案件記錄_'+stamp()+'.csv','﻿'+[head.join(',')].concat(rows).join('\r\n'));
+}
+function exportJSON(){saveFile('案件備份_'+stamp()+'.json',JSON.stringify({version:1,exportedAt:new Date().toISOString(),cases:cases,legend:legend},null,1))}
+function importFile(file){
+  var r=new FileReader();
+  r.onload=function(){
+    var data;try{data=JSON.parse(r.result)}catch(e){toast('檔案格式不正確');return}
+    var list=Array.isArray(data)?data:data&&data.cases;
+    if(!Array.isArray(list)){toast('找不到案件資料');return}
+    var n=0,chain=Promise.resolve();
+    list.forEach(function(c){
+      if(!c||typeof c!=='object')return;
+      c=Object.assign({},c);if(!c.id)c.id=newId();
+      var ex=byId(c.id);if(ex&&String(ex.updatedAt||'')>=String(c.updatedAt||''))return;
+      n++;chain=chain.then(function(){return saveCase(c)});
+    });
+    if(data&&Array.isArray(data.legend)&&data.legend.length){legend=data.legend;saveLegend()}
+    chain.then(function(){toast('已匯入 '+n+' 筆')});
+  };
+  r.readAsText(file);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(ev){
+  var el=ev.target.closest('[data-action]');if(!el)return;
+  var a=el.dataset.action,id=el.dataset.id;
+  switch(a){
+    case 'tab':view=el.dataset.v;render();window.scrollTo(0,0);break;
+    case 'filter':filter=el.dataset.f;render();break;
+    case 'clearq':q='';$('#q').value='';render();break;
+    case 'open':renderDetail(id);navPush('detail');break;
+    case 'close':closeTop();break;
+    case 'new':openEditor(null);navPush('edit');break;
+    case 'edit':openEditor(id);navPush('edit');break;
+    case 'canceledit':closeTop();break;
+    case 'savecase':doSave();break;
+    case 'ocrpick':{var of=$('#f-photo');if(of){ocrAfterPick=true;of.click()}break}
+    case 'ocrrun':runOCR();break;
+    case 'ocrstop':if(ocrCtl){try{ocrCtl.abort()}catch(e){}}break;
+    case 'parse':{var t=val('f-paste');if(!t){toast('請先貼上文字');break}applyParsed(parseLine(t));toast('已帶入，請確認後儲存',3200);break}
+    case 'tgl':{var c=byId(curId);if(c){var n=Object.assign({},c);n[el.dataset.f]=!n[el.dataset.f];n.history=(c.history||[]).concat([{t:new Date().toISOString(),c:changedLabels(c,n)}]).slice(-50);saveCase(n)}break}
+    case 'pickphoto':{if(!assets){toast('目前無法上傳照片（需要有編輯權限的帳號）');break}var pf=$('#f-photo');if(pf){ocrAfterPick=false;pf.click()}break}
+    case 'sign':{var sv2=el.dataset.v;if(sv2==='其他'){var so0=$('#f-signother');if(signOtherOn&&so0)signOther=so0.value;signOtherOn=!signOtherOn}else signSet[sv2]=!signSet[sv2];paintSigner();if(sv2==='其他'&&signOtherOn){var so=$('#f-signother');if(so)so.focus()}break}
+    case 'cleardate':{
+      var gm={temp:['f-tempD','f-tempA','f-tempT'],ling:['f-lingD','f-lingA','f-lingT'],bur:['f-burD','f-burA','f-burT']}[el.dataset.g];
+      if(gm){gm.forEach(function(x){setVal(x,'')});var hh=$('#h-'+gm[0]);if(hh)hh.textContent=''}
+      toast('已清除，按儲存後生效');break}
+    case 'lightbox':openLightbox();navPush('photo');break;
+    case 'lbclose':closeTop();break;
+    case 'lbdl':downloadPhoto();break;
+    case 'copyline':{var c1=byId(curId);if(c1)copyText(lineText(c1),'純文字格式');break}
+    case 'copyjt':{var c2=byId(curId);if(c2)copyText(jorteTitle(c2),' Jorte 標題');break}
+    case 'copyjm':{var c3=byId(curId);if(c3)copyText(jorteMemo(c3),' Jorte 備註');break}
+    case 'closecopy':closeTop();break;
+    case 'del':{var dc=byId(curId);if(!dc)break;var dg=$('#dlg');dg.innerHTML='<div class="dlg-card" role="alertdialog" aria-labelledby="dlgt"><h3 id="dlgt">確定要刪除嗎？</h3><p>「'+esc(namesOf(dc))+'」這筆案件刪除後無法復原。</p><div class="btnrow"><button class="btn" data-action="delno">取消</button><button class="btn danger armed" data-action="delyes">確定</button></div></div>';dg.hidden=false;break}
+    case 'delno':$('#dlg').hidden=true;break;
+    case 'delyes':{var rid=curId;$('#dlg').hidden=true;exitAll();removeCase(rid);toast('已刪除');if(location.hash)history.back();break}
+    case 'prevm':calCur=new Date(calCur.getFullYear(),calCur.getMonth()-1,1);render();break;
+    case 'nextm':calCur=new Date(calCur.getFullYear(),calCur.getMonth()+1,1);render();break;
+    case 'gotoday':calCur=new Date();selDay=todayISO();render();break;
+    case 'selday':selDay=el.dataset.date;render();break;
+    case 'exportjson':exportJSON();break;
+    case 'exportcsv':exportCSV();break;
+    case 'importpick':{var f=$('#importfile');if(f)f.click();break}
+    case 'lgadd':legend.push({prefix:'',kind:'塔位',text:''});saveLegend();break;
+    case 'lgdel':legend.splice(+el.dataset.i,1);saveLegend();break;
+  }
+});
+document.addEventListener('click',function(ev){
+  if(ev.target.id==='lbimg'){$('#lbbody').classList.toggle('zoom')}
+});
+document.addEventListener('error',function(ev){
+  var t=ev.target;
+  if(t&&t.tagName==='IMG'&&t.classList.contains('phimg')){var d=document.createElement('div');d.className='photo-miss';d.textContent='照片讀取失敗，請稍後再試。';if(t.parentNode)t.parentNode.replaceChild(d,t)}
+},true);
+document.addEventListener('input',function(ev){
+  var tg=ev.target,id=tg.id,cl=tg.classList;
+  if(cl&&(cl.contains('ai')||cl.contains('unc')))cl.remove('ai','unc');
+  if(cl&&cl.contains('pos')){posHint(tg);return}
+  if(cl&&cl.contains('rd')){dateHint(tg);return}
+  if(cl&&cl.contains('fee')){
+    var cleaned=tg.value.replace(/[^\d.]/g,'').replace(/^(\d*\.\d*).*$/,function(m,a){return a});
+    if(cleaned!==tg.value)tg.value=cleaned;
+    if(id==='fe-total'||id==='fe-balance')tg.dataset.auto=tg.value===''?'1':'0';
+    recomputeFees();return;
+  }
+  if(cl&&cl.contains('doc-n')){var on=$('.doc-on[data-k="'+tg.dataset.k+'"]');if(on&&tg.value.trim())on.checked=true;return}
+  if(id==='f-holderId'||id==='f-phone'){identHint();return}
+  if(id==='f-relDec'||id==='f-relHolder'){relHint();return}
+  if(id==='q'){q=tg.value;render()}
+});
+document.addEventListener('change',function(ev){
+  var t=ev.target;
+  if(t.classList&&t.classList.contains('doc-on')){var dn=$('.doc-n[data-k="'+t.dataset.k+'"]');if(dn){if(t.checked&&!dn.value.trim())dn.value='缺';else if(!t.checked)dn.value=''}}
+  if(t.classList&&t.classList.contains('tm')){var nt=normTime(t.value);if(nt===null){t.value=t.value}else{t.value=nt;var key=t.id.replace(/^f-|T$/g,'');var ae=$('#f-'+key+'A');if(nt&&ae&&!ae.value)ae.value=apOfHour(+nt.slice(0,2))}}
+  if(t.classList&&t.classList.contains('rd')){var iso=rocParse(t.value);if(iso)t.value=rocOf(iso);dateHint(t)}
+  if(t.id==='apikey'&&window.claudeShim){window.claudeShim.setKey(t.value);t.value='';t.placeholder='已設定（輸入新的金鑰可取代）';toast('金鑰已儲存在這支手機')}
+  if(t.id==='apimodel'&&window.claudeShim){window.claudeShim.setModel(t.value);toast('已切換辨識模型')}
+  if(t.id==='importfile'&&t.files&&t.files[0]){importFile(t.files[0]);t.value=''}
+  if(t.id==='f-photo'&&t.files&&t.files[0]){setPending(t.files[0]);t.value='';if(ocrAfterPick){ocrAfterPick=false;runOCR()}}
+  var row=t.closest&&t.closest('.lgrow');
+  if(row){
+    var rows=document.querySelectorAll('.lgrow'),next=[];
+    rows.forEach(function(r){var p=$('.lgp',r).value.trim().toUpperCase();if(p||$('.lgt',r).value.trim())next.push({prefix:p,kind:$('.lgk',r).value,text:$('.lgt',r).value.trim()})});
+    legend=next;lsSet();
+    if(db)db.doc('meta/legend').set({items:legend}).catch(function(){toast('對照表儲存失敗')});
+    toast('對照表已更新');
+  }
+});
+
+/* ---------- boot ---------- */
+var cache=lsGet();
+if(cache){if(Array.isArray(cache.cases))cases=cache.cases;if(Array.isArray(cache.legend))legend=cache.legend.filter(function(l){return !((l.prefix==='EWF'&&l.text==='六樓仰德廳 西15區')||(l.prefix==='RE'&&l.text==='觀音殿五樓 東區'))})}
+render();
+(function boot(){
+  var C=window.claude;
+  if(!C||!C.use){dbState='local';render();return}
+  Promise.all([C.use('db').catch(function(){return null}),C.use('downloads').catch(function(){return null}),C.use('assets').catch(function(){return null}),C.use('sample').catch(function(){return null})]).then(function(r){
+    db=r[0];dl=r[1];assets=r[2];sampler=r[3];
+    if(!db){dbState='local';render();return}
+    var timer=setTimeout(function(){if(dbState==='loading'){dbState='stale';render()}},10000);
+    db.collection('cases').onSnapshot(function(snap){
+      if(snap.metadata&&snap.metadata.fromCache&&snap.empty&&cases.length){return}
+      cases=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())});
+      if(!(snap.metadata&&snap.metadata.fromCache)){clearTimeout(timer);dbState='cloud'}
+      lsSet();render();
+    },function(){clearTimeout(timer);dbState=cases.length?'stale':'local';render()});
+    db.doc('meta/legend').onSnapshot(function(s){
+      if(s.exists){var it=s.data().items;if(Array.isArray(it)){legend=it.filter(function(l){return !((l.prefix==='EWF'&&l.text==='六樓仰德廳 西15區')||(l.prefix==='RE'&&l.text==='觀音殿五樓 東區'))});lsSet();render()}}
+    },function(){});
+  });
+})();
+})();
+</script>
