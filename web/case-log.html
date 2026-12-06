@@ -916,7 +916,7 @@ function openEditor(id){
   h+='<div class="grp" style="margin-top:6px"><h3>訂單圖片</h3><div id="photobox"></div><input type="file" id="f-photo" accept="image/*" hidden>'
     +'<div class="btnrow" style="margin-top:8px"><button type="button" class="btn pri" data-action="pickphoto">上傳／更換訂單照片</button></div><div class="stampnote" id="photonote"></div></div>';
   h+='<details class="paste"><summary>貼上文字以自動帶入</summary><textarea id="f-paste" placeholder="把整段記錄文字貼在這裡"></textarea><div style="margin-top:8px"><button class="btn" data-action="parse">解析並填入</button></div><div class="hint" id="parsehint"></div></details>';
-  h+='<div class="grp"><h3>權利人與往生菩薩</h3><div class="row2">'+fld('f-holder','權利人姓名',c.holder,'autocomplete="off"')+fld('f-deceased','往生菩薩姓名',c.deceased,'autocomplete="off"')+'</div></div>';
+  h+='<div class="grp"><h3>權利人與往生菩薩</h3><div class="row2">'+fld('f-holder','權利人姓名',c.holder,'autocomplete="off"')+fld('f-deceased','往生菩薩姓名',c.deceased,'autocomplete="off"')+'</div><div style="margin-top:10px">'+fld('f-funeral','禮儀社',c.funeral,'autocomplete="off"')+'</div></div>';
   h+='<div class="grp"><h3>位置（可填多個，用空格隔開）</h3>'+POS.map(function(p){return '<div class="fg" style="margin-bottom:10px"><label for="'+p[2]+'">'+p[1]+'</label><input class="pos" id="'+p[2]+'" data-kind="'+p[0]+'" placeholder="'+p[3]+'" autocapitalize="characters" autocomplete="off" value="'+esc(codesOfKind(c,p[0]))+'"><div class="hint" id="h-'+p[2]+'"></div></div>'}).join('')+'</div>';
   h+='<div class="grp"><h3>往生菩薩資料</h3>'
     +'<div class="row2"><div class="fg"><label for="f-birth">國曆生日（民國.月.日）</label><input class="rd" id="f-birth" inputmode="numeric" placeholder="48.04.18" autocomplete="off" value="'+esc(rocOf(c.birth))+'"><div class="hint" id="h-birth"></div></div>'
@@ -934,8 +934,8 @@ function openEditor(id){
     +'<div class="fg"><label for="fe-balance">尾款金額（自動計算，可手動改）</label><div class="unit"><input class="fee" id="fe-balance" data-auto="'+((isNew||F.balance===Math.max(0,F.total-F.down))?'1':'0')+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.balance))+'"><span>萬</span></div></div></div><div class="hint" id="feehint"></div>'
     +'<label class="ck"><input type="checkbox" id="f-paid"'+(c.balancePaid?' checked':'')+'>尾款已收齊</label><label class="ck"><input type="checkbox" id="f-deed"'+(c.deedGiven?' checked':'')+'>權證已給</label></div>';
   h+='<div class="grp"><h3>備註</h3><div class="fg"><label for="f-notes">可自由輸入文字</label><textarea id="f-notes">'+esc(c.notes)+'</textarea></div></div>';
-  h+='<details class="paste" style="margin-top:20px"'+((c.funeral||c.sales||c.lingDate||c.raw)?' open':'')+'><summary>其他欄位（禮儀社、業務、簽案人、安靈、簽約時間、原始文字）</summary>'
-    +'<div class="row2" style="margin-top:10px">'+fld('f-funeral','禮儀社',c.funeral,'autocomplete="off"')+fld('f-sales','業務',c.sales,'autocomplete="off"')+'</div>'
+  h+='<details class="paste" style="margin-top:20px"'+((c.funeral||c.sales||c.lingDate||c.raw)?' open':'')+'><summary>其他欄位（業務、簽案人、安靈、簽約時間、原始文字）</summary>'
+    +'<div class="row2" style="margin-top:10px">'+fld('f-sales','業務',c.sales,'autocomplete="off"')+'</div>'
     +'<div class="fg" style="margin-top:10px"><span class="lbl">簽案人（可複選，再點一次取消）</span><div class="seg" id="signseg"></div><input id="f-signother" placeholder="輸入姓名" autocomplete="off" hidden></div>'
     +'<div style="margin-top:10px">'+fld('f-sign','簽約時間',c.signDate,'type="datetime-local"')+'</div><div class="stampnote">'+(isNew?'按儲存時，會自動記下目前的日期與時間。':'系統記錄於 '+esc(fmtDT(c.createdAt))+(c.history&&c.history.length?'；最後編輯 '+esc(fmtDT(c.updatedAt)):''))+'</div>'
     +'<div style="margin-top:10px">'+dtBlock('ling','安靈',c.lingDate,lt.ap,lt.time)+'</div>'
