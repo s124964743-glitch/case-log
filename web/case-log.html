@@ -433,7 +433,7 @@ function changedLabels(o,n){
     else if(k==='price'||k==='mgmt'||k==='discount'||k==='deposit'){if(!n.fees&&num(a)!==num(b))out.push(p[1])}
     else if(String(a||'')!==String(b||''))out.push(p[1]);
   });
-  [['holderId','身分證字號'],['phone','行動電話'],['addr','通訊地址'],['birth','生日'],['death','歿日'],['birthplace','出生地'],['relDec','關係'],['relHolder','關係'],['tempAP','暫放時段'],['burialAP','安正時段'],['lingAP','安靈時段'],['balDate','尾款日期'],['formDate','訂單日期']].forEach(function(p){
+  [['birth','生日'],['death','歿日'],['birthplace','出生地'],['relDec','關係'],['relHolder','關係'],['tempAP','暫放時段'],['burialAP','安正時段'],['lingAP','安靈時段'],['balDate','尾款日期'],['formDate','訂單日期']].forEach(function(p){
     if(String(o[p[0]]||'')!==String(n[p[0]]||'')&&out.indexOf(p[1])<0)out.push(p[1]);
   });
   if(n.fees&&JSON.stringify(feesOf(o))!==JSON.stringify(feesOf(n)))out.push('費用明細');
@@ -572,7 +572,7 @@ function parseLine(text){
 'use strict';
 var LS='caselog.v1';
 var cases=[],view='list',q='',filter='all',calCur=new Date(),selDay=todayISO();
-var db=null,dl=null,assets=null,sampler=null,ocrCtl=null,ocrToken=0,dbState='loading';
+var db=null,dl=null,assets=null,dbState='loading';
 var sheetMode=null,curId=null,toastTimer=null,editingId=null;
 
 function $(s,r){return (r||document).querySelector(s)}
@@ -619,7 +619,7 @@ function saveLegend(){
 }
 
 /* ---------- search ---------- */
-function haystack(c){return norm([signerOf(c),c.holder,c.holderId,c.phone,c.addr,c.birthplace,c.deceased,codesOf(c).map(function(k){return k.code+' '+(k.kind||'')}).join(' '),c.funeral,c.sales,c.notes,c.raw].join(' '))}
+function haystack(c){return norm([signerOf(c),c.holder,c.birthplace,c.deceased,codesOf(c).map(function(k){return k.code+' '+(k.kind||'')}).join(' '),c.funeral,c.sales,c.notes,c.raw].join(' '))}
 function matches(c){
   var toks=q.trim().split(/\s+/).filter(Boolean).map(norm);
   if(toks.length){var h=haystack(c);for(var i=0;i<toks.length;i++){if(h.indexOf(toks[i])<0)return false}}
@@ -711,9 +711,6 @@ function settingsHTML(){
   var st={cloud:'資料存放在這個頁面的雲端資料庫，重新整理或換手機開啟都還在。',local:'目前只能存在這個瀏覽器裡，請定期匯出備份。',stale:'雲端暫時沒有回應，現在顯示的是上次讀到的資料。',loading:'正在連線雲端資料庫…'}[dbState];
   if(window.claudeShim&&dbState==='cloud')st='資料存放在這支手機的 App 內，不會自動上傳或同步，請定期匯出備份（備份檔不含訂單照片）。';
   var h='<section class="blk"><h2>資料保存</h2><div class="panel"><p>'+st+'</p><p class="muted">目前共 '+cases.length+' 筆案件。</p></div></section>';
-  if(window.claudeShim&&window.claudeShim.localOcr){
-    h+='<section class="blk"><h2>自動辨識</h2><div class="panel"><p class="muted" style="margin:10px 0">使用手機內建的文字辨識（免費、不用網路、照片不會上傳）。印刷的欄位名稱和數字通常辨識得準；手寫的中文姓名、地址、備註比較容易認錯，橘框、紅框請逐項核對。拍照時請讓整張單子盡量填滿畫面、對焦清楚、光線均勻。</p></div></section>';
-  }
   h+='<section class="blk"><h2>備份與匯入</h2><div class="panel"><div class="btnrow" style="padding:10px 0">'
     +'<button class="btn" data-action="exportjson">匯出備份（JSON）</button>'
     +'<button class="btn" data-action="exportcsv">匯出表格（CSV）</button>'
@@ -747,7 +744,7 @@ function updateSync(){
 /* ---------- sheets ---------- */
 function openSheet(html,which){var el=$(which||'#sheet');el.innerHTML='<div class="sheet-in">'+html+'</div>';el.hidden=false;el.scrollTop=0;document.documentElement.style.overflow='hidden'}
 function closeSheet(which){$(which||'#sheet').hidden=true;if($('#sheet').hidden&&$('#sheet2').hidden)document.documentElement.style.overflow=''}
-function exitAll(){if(sheetMode==='edit'){clearPending();ocrToken++;if(ocrCtl){try{ocrCtl.abort()}catch(e){}ocrCtl=null}}sheetMode=null;curId=null;closeSheet('#sheet2');closeSheet('#sheet');closeLightbox();var dg=$('#dlg');if(dg)dg.hidden=true}
+function exitAll(){if(sheetMode==='edit'){clearPending()}sheetMode=null;curId=null;closeSheet('#sheet2');closeSheet('#sheet');closeLightbox();var dg=$('#dlg');if(dg)dg.hidden=true}
 function navPush(name){if(location.hash!=='#'+name)location.hash=name}
 function closeTop(){if(location.hash)history.back();else onHash()}
 function onHash(){
@@ -799,9 +796,6 @@ function renderDetail(id,keepScroll){
   h+='</div>';
   h+='<div class="panel"><div class="ph">權利人</div>';
   h+=irow('姓名',c.holder||'—');
-  h+=irow('身分證字號',c.holderId||'—');
-  h+=irow('行動電話',c.phone?'<a href="tel:'+esc(String(c.phone).replace(/[^\d+]/g,''))+'">'+esc(c.phone)+'</a>':'—',true);
-  h+=irow('通訊地址',c.addr||'—');
   h+='</div>';
   h+='<div class="panel"><div class="ph">往生菩薩</div>';
   h+=irow('姓名',c.deceased||'—');
@@ -915,21 +909,17 @@ function dtBlock(key,label,date,ap,time,clearG){
 function openEditor(id){
   var c=id?byId(id):null,isNew=!c;
   if(isNew)c={signers:['自簽'],signDate:nowLocalInput()};
-  editingId=isNew?null:c.id;clearPending();ocrToken++;if(ocrCtl){try{ocrCtl.abort()}catch(e){}ocrCtl=null}
+  editingId=isNew?null:c.id;clearPending();
   var F=feesOf(c),docs=c.docs||{},rl=relOf(c);
   var tt=splitTime(c.tempTime,c.tempAP),bt=splitTime(c.burialTime,c.burialAP),lt=splitTime(c.lingTime,c.lingAP);
   var h='<div class="sbar"><button class="btn" data-action="canceledit">取消</button><div style="font-weight:700">'+(isNew?'新增案件':'編輯案件')+'</div><button class="btn pri" data-action="savecase">儲存</button></div>';
   h+='<div class="grp" style="margin-top:6px"><h3>訂單圖片</h3><div id="photobox"></div><input type="file" id="f-photo" accept="image/*" hidden>'
-    +'<div class="btnrow" style="margin-top:8px"><button type="button" class="btn pri" id="ocrpick" data-action="ocrpick">上傳訂單並自動辨識</button><button type="button" class="btn" id="ocrrun" data-action="ocrrun" hidden>重新辨識這張照片</button><button type="button" class="btn" id="ocrstop" data-action="ocrstop" hidden>停止辨識</button></div>'
-    +'<div class="hint" id="ocrhint"></div><div class="stampnote" id="photonote"></div>'
-    +'<div class="stampnote"><button type="button" class="lnk" data-action="pickphoto">只更換照片（不辨識）</button></div></div>';
+    +'<div class="btnrow" style="margin-top:8px"><button type="button" class="btn pri" data-action="pickphoto">上傳／更換訂單照片</button></div><div class="stampnote" id="photonote"></div></div>';
   h+='<details class="paste"><summary>貼上文字以自動帶入</summary><textarea id="f-paste" placeholder="把整段記錄文字貼在這裡"></textarea><div style="margin-top:8px"><button class="btn" data-action="parse">解析並填入</button></div><div class="hint" id="parsehint"></div></details>';
-  h+='<div class="grp"><h3>權利人</h3>'+fld('f-holder','權利人姓名',c.holder,'autocomplete="off"')
-    +'<div class="row2" style="margin-top:10px">'+fld('f-holderId','身分證字號',c.holderId,'autocomplete="off" autocapitalize="characters" maxlength="10"')+fld('f-phone','行動電話',c.phone,'inputmode="tel" autocomplete="off"')+'</div><div class="hint" id="h-ident"></div>'
-    +'<div style="margin-top:10px">'+fld('f-addr','通訊地址',c.addr,'autocomplete="off"')+'</div></div>';
+  h+='<div class="grp"><h3>權利人與往生菩薩</h3><div class="row2">'+fld('f-holder','權利人姓名',c.holder,'autocomplete="off"')+fld('f-deceased','往生菩薩姓名',c.deceased,'autocomplete="off"')+'</div></div>';
   h+='<div class="grp"><h3>位置（可填多個，用空格隔開）</h3>'+POS.map(function(p){return '<div class="fg" style="margin-bottom:10px"><label for="'+p[2]+'">'+p[1]+'</label><input class="pos" id="'+p[2]+'" data-kind="'+p[0]+'" placeholder="'+p[3]+'" autocapitalize="characters" autocomplete="off" value="'+esc(codesOfKind(c,p[0]))+'"><div class="hint" id="h-'+p[2]+'"></div></div>'}).join('')+'</div>';
-  h+='<div class="grp"><h3>往生菩薩</h3>'+fld('f-deceased','往生菩薩姓名',c.deceased,'autocomplete="off"')
-    +'<div class="row2" style="margin-top:10px"><div class="fg"><label for="f-birth">國曆生日（民國.月.日）</label><input class="rd" id="f-birth" inputmode="numeric" placeholder="48.04.18" autocomplete="off" value="'+esc(rocOf(c.birth))+'"><div class="hint" id="h-birth"></div></div>'
+  h+='<div class="grp"><h3>往生菩薩資料</h3>'
+    +'<div class="row2"><div class="fg"><label for="f-birth">國曆生日（民國.月.日）</label><input class="rd" id="f-birth" inputmode="numeric" placeholder="48.04.18" autocomplete="off" value="'+esc(rocOf(c.birth))+'"><div class="hint" id="h-birth"></div></div>'
     +'<div class="fg"><label for="f-death">國曆歿日（民國.月.日）</label><input class="rd" id="f-death" inputmode="numeric" placeholder="115.12.04" autocomplete="off" value="'+esc(rocOf(c.death))+'"><div class="hint" id="h-death"></div></div></div>'
     +'<div style="margin-top:10px">'+fld('f-birthplace','出生地（縣市）',c.birthplace,'list="bpl" autocomplete="off"')+'<datalist id="bpl">'+BIRTHPLACES.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist></div>'
     +'<div class="row2" style="margin-top:10px">'+fld('f-relDec','亡者是權利人的（如 父）',rl.dec,'list="rll" autocomplete="off"')+fld('f-relHolder','權利人是亡者的（如 子）',rl.holder,'list="rll" autocomplete="off"')+'<datalist id="rll">'+RELS.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist></div><div class="hint" id="h-rel"></div></div>';
@@ -986,7 +976,7 @@ function collect(){
   var codes=posList(),F=collectFees(),sum=feeSum(F);
   var tb=tval('temp','暫放'),bb=tval('bur','安正'),lb=tval('ling','安靈');
   return {
-    holder:val('f-holder'),holderId:val('f-holderId').toUpperCase(),phone:val('f-phone'),addr:val('f-addr'),
+    holder:val('f-holder'),
     deceased:val('f-deceased'),birth:dval('f-birth','生日'),death:dval('f-death','歿日'),birthplace:val('f-birthplace'),
     relDec:val('f-relDec'),relHolder:val('f-relHolder'),
     funeral:val('f-funeral'),sales:val('f-sales'),
@@ -1021,12 +1011,6 @@ function dateHint(inp){
   if(!iso){el.style.color='var(--red)';el.textContent='日期格式不對，請輸入 民國.月.日，例如 115.12.05';return}
   el.style.color='var(--jade)';el.textContent='國曆'+rocOf(iso)+'（週'+WD[parseISO(iso).getDay()]+'）';
 }
-function identHint(){
-  var el=$('#h-ident');if(!el)return;var id=val('f-holderId').toUpperCase(),ph=val('f-phone').replace(/[\s-]/g,''),m=[];
-  if(id&&!checkTwId(id))m.push('身分證字號檢查碼不正確，請對照原單確認');
-  if(ph&&!/^09\d{8}$/.test(ph))m.push('行動電話不是 10 碼的 09 開頭號碼，請確認');
-  el.style.color='var(--red)';el.textContent=m.join('\n');el.style.whiteSpace='pre-line';
-}
 function relHint(){
   var el=$('#h-rel');if(!el)return;var a=val('f-relDec'),b=val('f-relHolder');
   el.style.color='var(--jade)';el.innerHTML=(a||b)?'顯示為：'+esc(a)+(b?'<u>'+esc(b)+'</u>':'')+'（底線代表權利人）':'';
@@ -1034,7 +1018,7 @@ function relHint(){
 function refreshAllHints(){
   document.querySelectorAll('.pos').forEach(posHint);
   document.querySelectorAll('.rd').forEach(dateHint);
-  identHint();relHint();
+  relHint();
 }
 function recomputeFees(){
   var F=collectFees(),sum=feeSum(F),tot=$('#fe-total'),bal=$('#fe-balance');if(!tot||!bal)return;
@@ -1090,7 +1074,7 @@ function curSigners(){
   if(signOtherOn)(val('f-signother')||'').split(/[、,，]/).forEach(function(x){x=x.trim();if(x&&out.indexOf(x)<0)out.push(x)});
   return out;
 }
-var saving=false,pendingPhoto=null,ocrAfterPick=false;
+var saving=false,pendingPhoto=null;
 function clearPending(){if(pendingPhoto){try{URL.revokeObjectURL(pendingPhoto.url)}catch(e){}pendingPhoto=null}}
 function setPending(file){clearPending();pendingPhoto={file:file,url:URL.createObjectURL(file)};paintPhoto()}
 function prepImage(file){
@@ -1108,7 +1092,7 @@ function prepImage(file){
   });
 }
 function paintPhoto(){
-  var box=$('#photobox'),note=$('#photonote'),rb=$('#ocrrun');if(!box)return;
+  var box=$('#photobox'),note=$('#photonote');if(!box)return;
   var c=editingId?byId(editingId):null,ph=c&&c.photo;
   if(pendingPhoto){
     box.innerHTML='<div class="photo ro"><img src="'+pendingPhoto.url+'" alt="新照片預覽"></div>';
@@ -1119,184 +1103,6 @@ function paintPhoto(){
   }else{
     box.innerHTML='<p class="muted pad">尚未上傳訂單照片。</p>';note.textContent='';
   }
-  if(rb)rb.hidden=!(sampler&&(pendingPhoto||(ph&&ph.id))&&!ocrCtl);
-  var pk=$('#ocrpick');if(pk)pk.hidden=!sampler||!!ocrCtl;
-  var sp=$('#ocrstop');if(sp)sp.hidden=!ocrCtl;
-}
-var OCR_FIELDS={holder:'f-holder',holderId:'f-holderId',phone:'f-phone',addr:'f-addr',deceased:'f-deceased',birthplace:'f-birthplace'};
-function ocrPrompt(n){
-  return '你是台灣納骨塔「訂購/服務申請單」的資料輸入員。'+(n>1?'附上的 '+n+' 張圖片是同一張單子由上到下依序切成的段落（相鄰段落有少量重疊），請合併閱讀、重疊處不要重複。':'附上的是一張單子的照片。')
-  +'單上多為手寫字，請逐字仔細辨識。看不清楚或空白的欄位一律填 null，不可猜測或編造；沒把握的欄位請把欄位名稱列入 uncertain。\n'
-  +'只輸出一個 JSON 物件，不要任何說明文字，格式如下：\n'
-  +'{\n'
-  +'"formDate":{"y":民國年或null,"m":月,"d":日}, // 單據右上角的日期\n'
-  +'"holder":"權利人姓名","holderId":"身分證字號(英文字母+9碼數字)","phone":"行動電話(只留數字)","addr":"通訊地址(不含郵遞區號框)",\n'
-  +'"tower":POS,"lotus":POS,"tempCard":POS,"tempTower":POS, // 塔位位置、蓮(牌)位位置、暫放牌位、暫放塔位；整格空白就填 null\n'
-  +'"deceased":"祿位/往生者姓名","birth":{"y":民國年,"m":月,"d":日},"death":{"y":民國年,"m":月,"d":日},"birthplace":"出生地(縣市)","relation":"與亡者關係，照單上寫的字，如 父子",\n'
-  +'"entry":{"y":null或民國年,"m":月,"d":日,"ap":"上午"或"下午"或null,"h":時或null,"min":分或null}, // 「進塔日期」國曆欄位(即安正日期)\n'
-  +'"temp":{同上}, // 「暫放日期」國曆欄位\n'
-  +'"docs":{"id":DOC,"cremation":DOC,"transfer":DOC,"deed":DOC,"assign":DOC}, // 權利人身分證/火化證明/遷葬(移)證明/權狀/讓渡書\n'
-  +'"notes":"備註欄手寫內容，原樣轉錄","extra":["表格以外的其他手寫註記，例如 尾款旁的加註、塔上完款"],\n'
-  +'"fees":{"tower":元,"transfer":元,"locate":元,"reissue":元,"entry":元,"mgmt":元,"nameplate":元,"lotus":元,"towerTemp":元,"cardTemp":元,"bond":元,"rice":元,"festival":元,"total":元,"down":元,"balance":元},\n'
-  +'"balDate":{"y":民國年,"m":月,"d":日}, // 尾款日期\n'
-  +'"salesperson":"業務員簽章或經手人姓名",\n'
-  +'"uncertain":["holderId","phone",...]\n'
-  +'}\n'
-  +'規則：\n'
-  +'1. POS 格式：{"text":"單上寫的原文","floor":"樓層或廳名，如 6F仰德 或 觀音殿5樓","area":"東/西/南/北(位置所在的區方位)","zone":區數字或null,"layer":層數字,"no":號碼數字,"facing":"坐向 東/西/南/北 或 null","paren":"位置旁括號內的原文，如 (ES)，沒有則 null"}。塔位的「區」是 zone(例 東13區 → area 東、zone 13)；蓮位/牌位沒有 zone 就填 null。\n'
-  +'2. DOC 格式：{"checked":方框有打勾或有寫字為 true、空白或被橫線劃掉為 false,"note":"方框旁手寫的字，如 缺 或 OK，沒有則 null"}。被劃掉的項目 checked 一律 false。\n'
-  +'3. 金額欄位請轉成整數「元」(阿拉伯數字)；金額若寫國字大寫(壹拾伍萬…)也請換算，並與阿拉伯數字互相核對，兩者不一致時以國字為準並列入 uncertain。空白的費用項目填 null。「合計」填入 fees.total 之外不需另外輸出。總金額、訂金、尾款分別對應 fees.total、fees.down、fees.balance。\n'
-  +'4. 日期欄位若只寫月日沒寫年，y 填 null。時間若寫「下午3時」，ap 填下午、h 填 3(不要自行轉成 24 小時)。\n'
-  +'5. 身分證字號第一碼是英文字母，請特別小心字母與數字的混淆(如 O/0、I/1、B/8、S/5)；電話請逐位確認。';
-}
-function ocrDate(o,refIso,roll){
-  if(!o||!o.m||!o.d)return '';
-  var y=Number(o.y),m=Number(o.m),d=Number(o.d);
-  if(y){if(y<1911)y+=1911}
-  else{
-    var ref=refIso?parseISO(refIso):new Date();y=ref.getFullYear();
-    if(roll&&m<ref.getMonth()+1)y++;
-  }
-  var dt=new Date(y,m-1,d);return (dt.getMonth()===m-1&&dt.getDate()===d)?isoOf(dt):'';
-}
-function ocrTime(o){
-  if(!o)return {ap:'',time:''};
-  var h=o.h==null||o.h===''?null:Number(o.h),mi=o.min==null||o.min===''?0:Number(o.min),ap=o.ap==='上午'||o.ap==='下午'?o.ap:'';
-  if(h==null||isNaN(h)||h<0||h>23)return {ap:ap,time:''};
-  if(ap==='下午'&&h<12)h+=12;
-  if(ap==='上午'&&h===12)h=0;
-  return {ap:ap||apOfHour(h),time:pad2(h)+':'+pad2(isNaN(mi)?0:mi)};
-}
-function ocrMark(el,flag){if(!el)return;el.classList.add(flag||'ai')}
-function applyOCR(r){
-  if(!r||typeof r!=='object'||Array.isArray(r))throw {code:'invalid_json'};
-  var unc=(Array.isArray(r.uncertain)?r.uncertain:[]).map(String),filled=0,warns=[];
-  function put(id,v,key){
-    if(v==null||String(v).trim()==='')return;var e=$('#'+id);if(!e)return;
-    e.value=String(v).trim();e.classList.remove('ai','unc');ocrMark(e,unc.indexOf(key)>=0?'unc':'ai');filled++;
-  }
-  ['holder','holderId','phone','addr','deceased','birthplace'].forEach(function(k){
-    var v=r[k];if(k==='holderId'&&v)v=String(v).toUpperCase().replace(/[^A-Z0-9]/g,'');if(k==='phone'&&v)v=String(v).replace(/[^\d]/g,'');
-    put(OCR_FIELDS[k],v,k);
-  });
-  var formIso=ocrDate(r.formDate,'',false);
-  if(formIso)put('f-formDate',rocOf(formIso),'formDate');
-  var ref=formIso||todayISO();
-  [['tower','f-pos-t','塔位'],['lotus','f-pos-l','永久牌位'],['tempCard','f-pos-c','暫寄一年牌位'],['tempTower','f-pos-q','暫寄一年塔位']].forEach(function(p){
-    var o=r[p[0]];if(!o||typeof o!=='object')return;
-    var code=buildPosCode(p[2],o);
-    if(code){put(p[1],code,p[0]);if(o.paren&&!o.facing&&/^\(?[EWSN]{2}\)?$/i.test(String(o.paren).trim()))warns.push('位置旁寫了 '+o.paren+'，我當成坐向「'+code.replace(/^[A-Z0-9]+/,'')+'」，請核對')}
-    else if(o.text){put(p[1],'',p[0]);warns.push(p[2]+'位置單上寫「'+o.text+'」，無法轉成代碼，請手動輸入');}
-  });
-  if(r.birth){var bi=ocrDate(r.birth,'',false);if(bi)put('f-birth',rocOf(bi),'birth')}
-  if(r.death){var di=ocrDate(r.death,'',false);if(di)put('f-death',rocOf(di),'death')}
-  function evPut(prefix,o,key){
-    if(!o)return;var iso=ocrDate(o,ref,true),t=ocrTime(o);
-    if(iso){put(prefix+'D',rocOf(iso),key);if(t.ap){put(prefix+'A',t.ap,key)}if(t.time)put(prefix+'T',t.time,key)}
-    else if(t.time||t.ap){if(t.ap)put(prefix+'A',t.ap,key);if(t.time)put(prefix+'T',t.time,key)}
-  }
-  evPut('f-bur',r.entry,'entry');evPut('f-temp',r.temp,'temp');
-  var bd=ocrDate(r.balDate,ref,true);if(bd)put('f-balDate',rocOf(bd),'balDate');
-  if(typeof r.relation==='string'&&r.relation.trim()){
-    var rs=r.relation.replace(/\s/g,'');
-    if(rs.length>=2){put('f-relDec',rs.slice(0,-1),'relation');put('f-relHolder',rs.slice(-1),'relation')}
-  }
-  if(r.docs&&typeof r.docs==='object'){
-    DOCS.forEach(function(p){
-      var d=r.docs[p[0]];if(!d||typeof d!=='object')return;
-      var on=$('.doc-on[data-k="'+p[0]+'"]'),n=$('.doc-n[data-k="'+p[0]+'"]');if(!on||!n)return;
-      on.checked=!!d.checked;n.value=d.checked&&d.note?String(d.note).trim():'';
-      if(d.checked&&!n.value)n.value='缺';
-      ocrMark(n.parentNode,'ai');filled++;
-    });
-  }
-  var nt=[];if(r.notes)nt.push(String(r.notes).trim());
-  if(Array.isArray(r.extra))r.extra.forEach(function(x){if(x&&String(x).trim())nt.push(String(x).trim())});
-  if(nt.length){var cur=val('f-notes');put('f-notes',(cur?cur+'\n':'')+nt.join('\n'),'notes')}
-  if(r.salesperson)put('f-sales',r.salesperson,'salesperson');
-  var fe=r.fees&&typeof r.fees==='object'?r.fees:{};
-  FEE_ITEMS.forEach(function(p){var v=Number(fe[p[0]]);if(v>0)put('fe-'+p[0],toWan(Math.round(v)),'fee_'+p[0])});
-  ['total','down','balance'].forEach(function(k){
-    var v=Number(fe[k]);if(!(v>=0)||fe[k]==null)return;
-    var e=$('#fe-'+k);if(!e)return;
-    e.value=v?toWan(Math.round(v)):'';e.classList.remove('ai','unc');ocrMark(e,unc.indexOf('fee_'+k)>=0?'unc':'ai');filled++;
-    if(k!=='down')e.dataset.auto='0';
-  });
-  recomputeFees();refreshAllHints();
-  var F=collectFees(),sum=feeSum(F);
-  if(F.total&&sum&&F.total!==sum)warns.push('費用明細加總 '+wan(sum)+'，但總金額是 '+wan(F.total)+'，請核對');
-  if(F.total&&F.balance!==F.total-F.down)warns.push('總金額 − 訂金 ≠ 尾款，請核對金額');
-  var hid=val('f-holderId');if(hid&&!checkTwId(hid))warns.push('身分證字號檢查碼不正確，可能有字認錯');
-  var ph=val('f-phone');if(ph&&!/^09\d{8}$/.test(ph))warns.push('行動電話不是 10 碼，請核對');
-  var oh=$('#ocrhint');
-  var rw=$('#ocrraw');if(rw)rw.remove();
-  if(oh&&Array.isArray(r._raw)){
-    var dv=document.createElement('details');dv.id='ocrraw';dv.className='paste';dv.style.marginTop='8px';
-    dv.innerHTML='<summary>辨識原文（讀到 '+r._raw.length+' 行）</summary><textarea readonly style="min-height:160px;font-size:13px;margin-top:8px"></textarea>';
-    dv.querySelector('textarea').value=r._raw.join('\n');
-    oh.parentNode.insertBefore(dv,oh.nextSibling);
-    if(filled<6){warns.unshift('只讀到很少內容，可能是照片太斜、太暗或手寫太潦草；請改拍正面、對焦清楚的照片，或手動輸入')}
-  }
-  if(oh){
-    oh.style.color=warns.length?'var(--amber)':'var(--jade)';oh.style.whiteSpace='pre-line';
-    oh.textContent='已辨識並填入 '+filled+' 項（橘框＝辨識結果，紅框＝沒把握）。請逐項檢查、修改後再按右上角「儲存」。'+(warns.length?'\n⚠ '+warns.join('\n⚠ '):'');
-  }
-  return filled;
-}
-function ocrSlices(file,max){
-  return prepImage(file).then(function(b){return new Promise(function(res){
-    if(max<2)return res([b]);
-    var img=new Image(),u=URL.createObjectURL(b);
-    img.onload=function(){
-      var W=img.naturalWidth,H=img.naturalHeight,n=max>=3?3:2,portrait=H>=W,L=portrait?H:W,seg=L/n*1.12,step=(L-seg)/(n-1),outs=[],i=0;
-      (function next(){
-        if(i>=n){URL.revokeObjectURL(u);return res(outs)}
-        var s0=Math.round(i*step),s1=Math.min(L,Math.round(s0+seg)),sw=portrait?W:s1-s0,sh=portrait?s1-s0:H;
-        var cv=document.createElement('canvas');cv.width=sw;cv.height=sh;
-        cv.getContext('2d').drawImage(img,portrait?0:s0,portrait?s0:0,sw,sh,0,0,sw,sh);
-        cv.toBlob(function(x){outs.push(x||b);i++;next()},'image/jpeg',0.92);
-      })();
-    };
-    img.onerror=function(){URL.revokeObjectURL(u);res([b])};
-    img.src=u;
-  })});
-}
-function ocrFileNow(){
-  if(pendingPhoto)return Promise.resolve(pendingPhoto.file);
-  var c=editingId?byId(editingId):null;
-  if(c&&c.photo&&c.photo.id)return fetch('/_blob/'+c.photo.id).then(function(r){if(!r.ok)throw 0;return r.blob()});
-  return Promise.reject({code:'nophoto'});
-}
-function runOCR(){
-  if(!sampler){toast('這個環境不能使用自動辨識，請手動輸入');return}
-  if(ocrCtl)return;
-  var oh=$('#ocrhint'),tok=++ocrToken;
-  ocrCtl=new AbortController();paintPhoto();
-  if(oh){oh.style.color='var(--muted)';oh.textContent='辨識中，請稍候（約 10～30 秒）…'}
-  var lim=sampler.limits?sampler.limits().catch(function(){return null}):Promise.resolve(null);
-  ocrFileNow().then(function(file){
-    return lim.then(function(l){
-      if(l&&!l.images)throw {code:'images_unavailable'};
-      return ocrSlices(file,Math.min(3,(l&&l.images&&l.images.maxCount)||1));
-    });
-  }).then(function(blobs){
-    return sampler.json(ocrPrompt(blobs.length),{images:blobs,signal:ocrCtl.signal,modelTier:'default',onText:function(u){var h=$('#ocrhint');if(h&&tok===ocrToken)h.textContent='辨識中，已讀取 '+u.text.length+' 字…'}});
-  }).then(function(r){
-    if(tok!==ocrToken||!$('#f-holder'))return;
-    applyOCR(r);
-  }).catch(function(e){
-    var code=e&&e.code,name=e&&e.name,msg;
-    if(name==='AbortError'||code==='aborted'||code==='cancelled')msg='已停止辨識。';
-    else if(code==='not_granted')msg='你沒有允許使用辨識功能，所以無法自動辨識，請手動輸入。';
-    else if(code==='image_rejected')msg='這張圖片無法辨識，請換一張較清楚、完整的照片。';
-    else if(code==='images_unavailable')msg='目前這個環境不支援圖片辨識，請手動輸入。';
-    else if(code==='rate_limited')msg='辨識太頻繁，請稍等一下再按。';
-    else if(code==='invalid_json')msg='辨識結果格式有誤，請再按一次「重新辨識」。';
-    else if(code==='refused')msg='辨識被拒絕，請手動輸入。';
-    else if(code==='nophoto')msg='請先上傳照片。';
-    else msg='辨識失敗，請手動輸入，或稍後再試一次。';
-    var h=$('#ocrhint');if(h&&tok===ocrToken){h.style.color='var(--red)';h.textContent=msg}
-  }).then(function(){if(tok===ocrToken){ocrCtl=null;paintPhoto()}});
 }
 function doSave(){
   if(saving)return;
@@ -1358,10 +1164,10 @@ function saveFile(name,data){
   dl.save({filename:name,data:data}).then(function(){toast('已儲存檔案')}).catch(function(e){if(!e||e.code!=='declined')toast('無法儲存檔案')});
 }
 function exportCSV(){
-  var head=['記錄時間','最後編輯','訂單日期','權利人','身分證字號','行動電話','通訊地址','塔位位置','蓮位位置','暫牌一年位置','暫塔一年位置','往生菩薩','國曆生日','國曆歿日','出生地','與權利人關係','安正','暫放','尾款日期','權利人身分證','火化證明','遷移證明','權狀','讓渡書'].concat(FEE_ITEMS.map(function(p){return p[1]+'(元)'})).concat(['總金額(元)','訂金金額(元)','尾款金額(元)','尾款已收','權證已給','禮儀社','業務','簽案人','備註']);
+  var head=['記錄時間','最後編輯','訂單日期','權利人','塔位位置','蓮位位置','暫牌一年位置','暫塔一年位置','往生菩薩','國曆生日','國曆歿日','出生地','與權利人關係','安正','暫放','尾款日期','權利人身分證','火化證明','遷移證明','權狀','讓渡書'].concat(FEE_ITEMS.map(function(p){return p[1]+'(元)'})).concat(['總金額(元)','訂金金額(元)','尾款金額(元)','尾款已收','權證已給','禮儀社','業務','簽案人','備註']);
   var rows=cases.slice().sort(function(a,b){return sortKey(a)<sortKey(b)?1:-1}).map(function(c){
     var m=moneyCalc(c),F=feesOf(c),dc=c.docs||{};
-    return [fmtDT(c.createdAt),(c.history&&c.history.length)?fmtDT(c.updatedAt):'',fmtDate(c.formDate),c.holder,c.holderId,c.phone,c.addr,codesOfKind(c,'塔位'),codesOfKind(c,'永久牌位'),codesOfKind(c,'暫寄一年牌位'),codesOfKind(c,'暫寄一年塔位'),c.deceased,fmtDate(c.birth),fmtDate(c.death),c.birthplace,relText(c),fmtEv(c.burialDate,c.burialTime,c.burialAP),fmtEv(c.tempDate,c.tempTime,c.tempAP),fmtDate(c.balDate)]
+    return [fmtDT(c.createdAt),(c.history&&c.history.length)?fmtDT(c.updatedAt):'',fmtDate(c.formDate),c.holder,codesOfKind(c,'塔位'),codesOfKind(c,'永久牌位'),codesOfKind(c,'暫寄一年牌位'),codesOfKind(c,'暫寄一年塔位'),c.deceased,fmtDate(c.birth),fmtDate(c.death),c.birthplace,relText(c),fmtEv(c.burialDate,c.burialTime,c.burialAP),fmtEv(c.tempDate,c.tempTime,c.tempAP),fmtDate(c.balDate)]
       .concat(DOCS.map(function(p){return docLine(c,p[0],p[1])}))
       .concat(FEE_ITEMS.map(function(p){return num(F[p[0]])}))
       .concat([m.total,num(F.down),m.balance,c.balancePaid?'是':'否',c.deedGiven?'是':'否',c.funeral,c.sales,signerOf(c),c.notes]).map(csvCell).join(',');
@@ -1402,12 +1208,9 @@ document.addEventListener('click',function(ev){
     case 'edit':openEditor(id);navPush('edit');break;
     case 'canceledit':closeTop();break;
     case 'savecase':doSave();break;
-    case 'ocrpick':{var of=$('#f-photo');if(of){ocrAfterPick=true;of.click()}break}
-    case 'ocrrun':runOCR();break;
-    case 'ocrstop':if(ocrCtl){try{ocrCtl.abort()}catch(e){}}break;
     case 'parse':{var t=val('f-paste');if(!t){toast('請先貼上文字');break}applyParsed(parseLine(t));toast('已帶入，請確認後儲存',3200);break}
     case 'tgl':{var c=byId(curId);if(c){var n=Object.assign({},c);n[el.dataset.f]=!n[el.dataset.f];n.history=(c.history||[]).concat([{t:new Date().toISOString(),c:changedLabels(c,n)}]).slice(-50);saveCase(n)}break}
-    case 'pickphoto':{if(!assets){toast('目前無法上傳照片（需要有編輯權限的帳號）');break}var pf=$('#f-photo');if(pf){ocrAfterPick=false;pf.click()}break}
+    case 'pickphoto':{if(!assets){toast('目前無法上傳照片（需要有編輯權限的帳號）');break}var pf=$('#f-photo');if(pf)pf.click();break}
     case 'sign':{var sv2=el.dataset.v;if(sv2==='其他'){var so0=$('#f-signother');if(signOtherOn&&so0)signOther=so0.value;signOtherOn=!signOtherOn}else signSet[sv2]=!signSet[sv2];paintSigner();if(sv2==='其他'&&signOtherOn){var so=$('#f-signother');if(so)so.focus()}break}
     case 'cleardate':{
       var gm={temp:['f-tempD','f-tempA','f-tempT'],ling:['f-lingD','f-lingA','f-lingT'],bur:['f-burD','f-burA','f-burT']}[el.dataset.g];
@@ -1453,7 +1256,6 @@ document.addEventListener('input',function(ev){
     recomputeFees();return;
   }
   if(cl&&cl.contains('doc-n')){var on=$('.doc-on[data-k="'+tg.dataset.k+'"]');if(on&&tg.value.trim())on.checked=true;return}
-  if(id==='f-holderId'||id==='f-phone'){identHint();return}
   if(id==='f-relDec'||id==='f-relHolder'){relHint();return}
   if(id==='q'){q=tg.value;render()}
 });
@@ -1463,7 +1265,7 @@ document.addEventListener('change',function(ev){
   if(t.classList&&t.classList.contains('tm')){var nt=normTime(t.value);if(nt===null){t.value=t.value}else{t.value=nt;var key=t.id.replace(/^f-|T$/g,'');var ae=$('#f-'+key+'A');if(nt&&ae&&!ae.value)ae.value=apOfHour(+nt.slice(0,2))}}
   if(t.classList&&t.classList.contains('rd')){var iso=rocParse(t.value);if(iso)t.value=rocOf(iso);dateHint(t)}
   if(t.id==='importfile'&&t.files&&t.files[0]){importFile(t.files[0]);t.value=''}
-  if(t.id==='f-photo'&&t.files&&t.files[0]){setPending(t.files[0]);t.value='';if(ocrAfterPick){ocrAfterPick=false;runOCR()}}
+  if(t.id==='f-photo'&&t.files&&t.files[0]){setPending(t.files[0]);t.value=''}
   var row=t.closest&&t.closest('.lgrow');
   if(row){
     var rows=document.querySelectorAll('.lgrow'),next=[];
@@ -1481,8 +1283,8 @@ render();
 (function boot(){
   var C=window.claude;
   if(!C||!C.use){dbState='local';render();return}
-  Promise.all([C.use('db').catch(function(){return null}),C.use('downloads').catch(function(){return null}),C.use('assets').catch(function(){return null}),C.use('sample').catch(function(){return null})]).then(function(r){
-    db=r[0];dl=r[1];assets=r[2];sampler=r[3];
+  Promise.all([C.use('db').catch(function(){return null}),C.use('downloads').catch(function(){return null}),C.use('assets').catch(function(){return null})]).then(function(r){
+    db=r[0];dl=r[1];assets=r[2];
     if(!db){dbState='local';render();return}
     var timer=setTimeout(function(){if(dbState==='loading'){dbState='stale';render()}},10000);
     db.collection('cases').onSnapshot(function(snap){

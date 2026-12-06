@@ -2,7 +2,7 @@
 import pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 page = (root / "web" / "case-log.html").read_text(encoding="utf-8")
-shim = (root / "web" / "formparse.js").read_text(encoding="utf-8") + "\n" + (root / "web" / "shim.js").read_text(encoding="utf-8")
+shim = (root / "web" / "shim.js").read_text(encoding="utf-8")
 html = (
     '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
