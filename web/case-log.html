@@ -346,12 +346,15 @@ var DOCS=[['id','權利人身分證'],['cremation','火化證明'],['transfer','
 var POS=[['塔位','塔位位置','f-pos-t','例如 EED121南'],['永久牌位','蓮位位置（永久牌位）','f-pos-l','例如 RSA008西'],['暫寄一年牌位','暫牌一年位置','f-pos-c','例如 PEA008南'],['暫寄一年塔位','暫塔一年位置','f-pos-q','例如 EED121南']];
 function docsNorm(c){var d=(c&&c.docs)||{},o={};DOCS.forEach(function(p){var x=d[p[0]]||{};o[p[0]]=[!!x.on,String(x.note||'')]});return o}
 function feeSum(f){var s=0;FEE_ITEMS.forEach(function(p){s+=num(f[p[0]])});return s}
+function netSum(f){return Math.max(0,feeSum(f)-num(f.disc))}
 function wan(v){v=num(v);if(!v)return '0';return String(Number((v/10000).toFixed(4)))+'萬'}
 function feesOf(c){
   var f={};
   if(c&&c.fees){
     FEE_ITEMS.forEach(function(p){f[p[0]]=num(c.fees[p[0]])});
-    f.total=num(c.fees.total);f.down=num(c.fees.down);f.balance=num(c.fees.balance);return f;
+    f.total=num(c.fees.total);f.down=num(c.fees.down);f.balance=num(c.fees.balance);
+    if(c.fees.disc!=null)f.disc=num(c.fees.disc);else{var sm=feeSum(f);f.disc=(f.total>0&&sm>f.total)?sm-f.total:0}
+    return f;
   }
   FEE_ITEMS.forEach(function(p){f[p[0]]=0});
   codesOf(c).forEach(function(k){
@@ -360,7 +363,7 @@ function feesOf(c){
   });
   f.mgmt=num(c&&c.mgmt);
   var m=moneyCalc(c||{});
-  f.total=m.total;f.down=num(c&&c.deposit);f.balance=m.balance;
+  f.total=m.total;f.down=num(c&&c.deposit);f.balance=m.balance;f.disc=num(c&&c.discount);
   return f;
 }
 function codesOfKind(c,kind){return codesOf(c).filter(function(k){return (k.kind||'塔位')===kind}).map(function(k){return k.code}).join(' ')}
@@ -828,8 +831,7 @@ function renderDetail(id,keepScroll){
   h+='<div class="panel"><dl class="ledger">';
   var any=false;
   FEE_ITEMS.forEach(function(p){if(num(F[p[0]])>0){any=true;h+='<div><dt>'+p[1]+'</dt><span class="lead"></span><dd>'+wan(F[p[0]])+'</dd></div>'}});
-  var sum=feeSum(F);
-  if(sum>F.total&&F.total>0)h+='<div><dt>折讓</dt><span class="lead"></span><dd>− '+wan(sum-F.total)+'</dd></div>';
+  if(num(F.disc)>0)h+='<div><dt>折讓金額</dt><span class="lead"></span><dd>− '+wan(F.disc)+'</dd></div>';
   h+='<div class="tot"><dt>總金額</dt><span class="lead"></span><dd>'+wan(m.total)+'</dd></div>';
   h+='<div><dt>訂金金額</dt><span class="lead"></span><dd>'+(num(F.down)?wan(F.down):'無')+'</dd></div>';
   h+='<div class="bal'+(c.balancePaid?' paid':'')+'"><dt>尾款金額</dt><span class="lead"></span><dd>'+wan(m.balance)+(c.balancePaid?'（已收）':'（未收）')+'</dd></div>';
@@ -876,6 +878,7 @@ function lineText(c){
   codesOf(c).forEach(function(k){L.push(k.code+(k.kind?' '+k.kind:''))});
   L.push('');
   FEE_ITEMS.forEach(function(p){if(num(F[p[0]])>0)L.push(p[1]+wan(F[p[0]]))});
+  if(num(F.disc)>0)L.push('折讓金額−'+wan(F.disc));
   L.push('總金額'+wan(m.total)+' '+(num(F.down)?'訂金'+wan(F.down):'無訂金')+' 尾款'+wan(m.balance)+(c.balancePaid?'（已收）':''));
   L.push('');
   eventsOf(c).forEach(function(e){L.push(fmtDate(e.date)+e.time+' '+e.types.join('+'))});
@@ -933,7 +936,8 @@ function openEditor(id){
   h+='<div class="grp"><h3>文件（勾選＝有狀況，右邊填「缺」或「OK」）</h3><div class="panel docp">'+DOCS.map(function(p){var d=docs[p[0]]||{};return '<div class="docrow"><label class="ck"><input type="checkbox" class="doc-on" data-k="'+p[0]+'"'+(d.on?' checked':'')+'>'+p[1]+'</label><span class="dsep">：</span><input class="doc-n" data-k="'+p[0]+'" placeholder="缺／OK" value="'+esc(d.note||'')+'"></div>'}).join('')+'</div></div>';
   h+='<div class="grp"><h3>費用明細（單位：萬元，只能輸入數字，例如 2.5）</h3><div class="feegrid">'
     +FEE_ITEMS.map(function(p){return '<div class="fg"><label for="fe-'+p[0]+'">'+p[1]+'</label><div class="unit"><input class="fee" id="fe-'+p[0]+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F[p[0]]))+'"><span>萬</span></div></div>'}).join('')
-    +'<div class="fg"><label for="fe-total">總金額（自動加總，可手動改）</label><div class="unit"><input class="fee" id="fe-total" data-auto="'+((isNew||F.total===feeSum(F))?'1':'0')+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.total))+'"><span>萬</span></div></div>'
+    +'<div class="fg"><label for="fe-disc">折讓金額（會從總金額扣掉）</label><div class="unit"><input class="fee" id="fe-disc" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.disc))+'"><span>萬</span></div></div>'
+    +'<div class="fg"><label for="fe-total">總金額（自動加總，可手動改）</label><div class="unit"><input class="fee" id="fe-total" data-auto="'+((isNew||F.total===netSum(F))?'1':'0')+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.total))+'"><span>萬</span></div></div>'
     +'<div class="fg"><label for="fe-down">訂金金額</label><div class="unit"><input class="fee" id="fe-down" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.down))+'"><span>萬</span></div></div>'
     +'<div class="fg"><label for="fe-balance">尾款金額（自動計算，可手動改）</label><div class="unit"><input class="fee" id="fe-balance" data-auto="'+((isNew||F.balance===Math.max(0,F.total-F.down))?'1':'0')+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.balance))+'"><span>萬</span></div></div></div><div class="hint" id="feehint"></div>'
     +'<label class="ck"><input type="checkbox" id="f-paid"'+(c.balancePaid?' checked':'')+'>尾款已收齊</label><label class="ck"><input type="checkbox" id="f-deed"'+(c.deedGiven?' checked':'')+'>權證已給</label></div>';
@@ -966,7 +970,7 @@ function posList(){
 function feeVal(id){return fromWan($('#'+id)?$('#'+id).value:'')}
 function collectFees(){
   var f={};FEE_ITEMS.forEach(function(p){f[p[0]]=feeVal('fe-'+p[0])});
-  f.total=feeVal('fe-total');f.down=feeVal('fe-down');f.balance=feeVal('fe-balance');return f;
+  f.disc=feeVal('fe-disc');f.total=feeVal('fe-total');f.down=feeVal('fe-down');f.balance=feeVal('fe-balance');return f;
 }
 function collectDocs(){
   var o={};DOCS.forEach(function(p){
@@ -981,7 +985,7 @@ function signVal(){
 }
 function collect(){
   badFields=[];
-  var codes=posList(),F=collectFees(),sum=feeSum(F);
+  var codes=posList(),F=collectFees(),sum=netSum(F);
   var tb=tval('temp','暫放'),bb=tval('bur','安正'),lb=tval('ling','安靈');
   return {
     holder:val('f-holder'),
@@ -994,7 +998,7 @@ function collect(){
     lingDate:dval('f-lingD','安靈日期'),lingTime:lb.time,lingAP:lb.ap,
     balDate:dval('f-balDate','尾款日期'),formDate:dval('f-formDate','訂單日期'),
     docs:collectDocs(),fees:F,
-    price:F.tower+F.lotus,mgmt:F.mgmt,deposit:F.down,discount:Math.max(0,sum-F.total),
+    price:F.tower+F.lotus,mgmt:F.mgmt,deposit:F.down,discount:F.disc,
     balancePaid:$('#f-paid').checked,deedGiven:$('#f-deed').checked,signers:curSigners(),signer:curSigners().join('、'),mine:curSigners().indexOf('自簽')>=0,
     notes:$('#f-notes').value.replace(/\s+$/,''),raw:$('#f-raw').value.trim()
   };
@@ -1029,11 +1033,11 @@ function refreshAllHints(){
   relHint();
 }
 function recomputeFees(){
-  var F=collectFees(),sum=feeSum(F),tot=$('#fe-total'),bal=$('#fe-balance');if(!tot||!bal)return;
+  var F=collectFees(),sum=netSum(F),tot=$('#fe-total'),bal=$('#fe-balance');if(!tot||!bal)return;
   if(tot.dataset.auto==='1'){tot.value=toWan(sum);F.total=sum}
   if(bal.dataset.auto==='1'){var b=Math.max(0,F.total-F.down);bal.value=toWan(b);F.balance=b}
   var hh=$('#feehint');if(!hh)return;var msg=[];
-  if(F.total!==sum)msg.push('明細加總是 '+wan(sum)+'，與總金額不同（若有折讓這是正常的）');
+  if(F.total!==sum)msg.push('明細加總扣掉折讓是 '+wan(sum)+'，與總金額不同，請確認');
   if(F.balance!==Math.max(0,F.total-F.down))msg.push('總金額 − 訂金 = '+wan(Math.max(0,F.total-F.down))+'，與尾款不同，請確認');
   hh.style.color=msg.length?'var(--amber)':'var(--jade)';hh.style.whiteSpace='pre-line';
   hh.textContent=msg.length?msg.join('\n'):'加總 '+wan(sum)+'　尾款 '+wan(F.balance);
@@ -1060,7 +1064,8 @@ function applyParsed(p){
   if(p.notes)setVal('f-notes',p.notes);
   if(p.raw)setVal('f-raw',p.raw);
   var tot=$('#fe-total'),bal=$('#fe-balance');
-  if(p.discount){var sum=feeSum(collectFees());tot.dataset.auto='0';tot.value=toWan(Math.max(0,sum-num(p.discount)))}else tot.dataset.auto='1';
+  if(p.discount){setVal('fe-disc',toWan(p.discount))}
+  tot.dataset.auto='1';
   bal.dataset.auto='1';
   recomputeFees();refreshAllHints();
   var ph=$('#parsehint');
@@ -1189,13 +1194,13 @@ function saveFile(name,data){
   dl.save({filename:name,data:data}).then(function(){toast('已儲存檔案')}).catch(function(e){if(!e||e.code!=='declined')toast('無法儲存檔案')});
 }
 function exportCSV(){
-  var head=['記錄時間','最後編輯','訂單日期','權利人','塔位位置','蓮位位置','暫牌一年位置','暫塔一年位置','往生菩薩','與權利人關係','安正','暫放','尾款日期','權利人身分證','火化證明','遷移證明','權狀','讓渡書'].concat(FEE_ITEMS.map(function(p){return p[1]+'(元)'})).concat(['總金額(元)','訂金金額(元)','尾款金額(元)','尾款已收','權證已給','禮儀社/業務','簽案人','備註']);
+  var head=['記錄時間','最後編輯','訂單日期','權利人','塔位位置','蓮位位置','暫牌一年位置','暫塔一年位置','往生菩薩','與權利人關係','安正','暫放','尾款日期','權利人身分證','火化證明','遷移證明','權狀','讓渡書'].concat(FEE_ITEMS.map(function(p){return p[1]+'(元)'})).concat(['折讓金額(元)','總金額(元)','訂金金額(元)','尾款金額(元)','尾款已收','權證已給','禮儀社/業務','簽案人','備註']);
   var rows=cases.slice().sort(function(a,b){return sortKey(a)<sortKey(b)?1:-1}).map(function(c){
     var m=moneyCalc(c),F=feesOf(c),dc=c.docs||{};
     return [fmtDT(c.createdAt),(c.history&&c.history.length)?fmtDT(c.updatedAt):'',fmtDate(c.formDate),c.holder,codesOfKind(c,'塔位'),codesOfKind(c,'永久牌位'),codesOfKind(c,'暫寄一年牌位'),codesOfKind(c,'暫寄一年塔位'),c.deceased,relText(c),fmtEv(c.burialDate,c.burialTime,c.burialAP),fmtEv(c.tempDate,c.tempTime,c.tempAP),fmtDate(c.balDate)]
       .concat(DOCS.map(function(p){return docLine(c,p[0],p[1])}))
       .concat(FEE_ITEMS.map(function(p){return num(F[p[0]])}))
-      .concat([m.total,num(F.down),m.balance,c.balancePaid?'是':'否',c.deedGiven?'是':'否',[c.funeral,c.sales].filter(Boolean).join('.'),signerOf(c),c.notes]).map(csvCell).join(',');
+      .concat([num(F.disc),m.total,num(F.down),m.balance,c.balancePaid?'是':'否',c.deedGiven?'是':'否',[c.funeral,c.sales].filter(Boolean).join('.'),signerOf(c),c.notes]).map(csvCell).join(',');
   });
     saveFile('案件記錄_'+stamp()+'.csv','﻿'+[head.join(',')].concat(rows).join('\r\n'));
 }
