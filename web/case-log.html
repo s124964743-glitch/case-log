@@ -722,10 +722,11 @@ function calHTML(){
 /* ---------- render: settings ---------- */
 function settingsHTML(){
   var st={cloud:'資料存放在這個頁面的雲端資料庫，重新整理或換手機開啟都還在。',local:'目前只能存在這個瀏覽器裡，請定期匯出備份。',stale:'雲端暫時沒有回應，現在顯示的是上次讀到的資料。',loading:'正在連線雲端資料庫…'}[dbState];
-  if(window.claudeShim&&dbState==='cloud')st='資料存放在這支手機的 App 內，不會自動上傳或同步，請定期匯出備份（備份檔不含訂單照片）。';
+  if(window.claudeShim&&dbState==='cloud')st='資料存放在這支手機的 App 內，不會自動上傳或同步，請定期匯出備份（一般備份不含訂單照片，要連照片一起備份請用「匯出完整備份」）。';
   var h='<section class="blk"><h2>資料保存</h2><div class="panel"><p>'+st+'</p><p class="muted">目前共 '+cases.length+' 筆案件。</p></div></section>';
   h+='<section class="blk"><h2>備份與匯入</h2><div class="panel"><div class="btnrow" style="padding:10px 0">'
     +'<button class="btn" data-action="exportjson">匯出備份（JSON）</button>'
+    +'<button class="btn" data-action="exportfull">匯出完整備份（含照片）</button>'
     +'<button class="btn" data-action="exportcsv">匯出表格（CSV）</button>'
     +'<button class="btn" data-action="importpick">匯入備份</button></div>'
     +'<input type="file" id="importfile" accept=".json,application/json" hidden></div></section>';
@@ -1205,6 +1206,14 @@ function exportCSV(){
     saveFile('案件記錄_'+stamp()+'.csv','﻿'+[head.join(',')].concat(rows).join('\r\n'));
 }
 function exportJSON(){saveFile('案件備份_'+stamp()+'.json',JSON.stringify({version:1,exportedAt:new Date().toISOString(),cases:cases,legend:legend},null,1))}
+function blobToB64(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'')};r.onerror=rej;r.readAsDataURL(b)})}
+function b64ToBlob(s,type){var bin=atob(s),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:type||'image/jpeg'})}
+function exportFull(){
+  toast('正在打包照片，請稍候…');
+  var photos={},chain=Promise.resolve();
+  cases.forEach(function(c){if(c.photo&&c.photo.id){chain=chain.then(function(){return fetch('/_blob/'+c.photo.id).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){return blobToB64(b).then(function(s){photos[c.photo.id]={type:b.type||c.photo.type||'image/jpeg',b64:s}})}).catch(function(){})})}});
+  chain.then(function(){saveFile('案件完整備份_'+stamp()+'.json',JSON.stringify({version:2,exportedAt:new Date().toISOString(),cases:cases,legend:legend,photos:photos}))});
+}
 function importFile(file){
   var r=new FileReader();
   r.onload=function(){
@@ -1216,7 +1225,10 @@ function importFile(file){
       if(!c||typeof c!=='object')return;
       c=Object.assign({},c);if(!c.id)c.id=newId();
       var ex=byId(c.id);if(ex&&String(ex.updatedAt||'')>=String(c.updatedAt||''))return;
-      n++;chain=chain.then(function(){return saveCase(c)});
+      n++;
+      var ph=c.photo&&data.photos&&data.photos[c.photo.id];
+      if(ph&&assets){chain=chain.then(function(){return assets.upload(b64ToBlob(ph.b64,ph.type),{type:ph.type}).then(function(r){c.photo=Object.assign({},c.photo,{id:r.id,type:r.contentType,size:r.sizeBytes})}).catch(function(){delete c.photo}).then(function(){return saveCase(c)})})}
+      else{if(c.photo&&data.photos)delete c.photo;chain=chain.then(function(){return saveCase(c)})}
     });
     if(data&&Array.isArray(data.legend)&&data.legend.length){legend=data.legend;saveLegend()}
     chain.then(function(){toast('已匯入 '+n+' 筆')});
@@ -1261,6 +1273,7 @@ document.addEventListener('click',function(ev){
     case 'gotoday':calCur=new Date();selDay=todayISO();render();break;
     case 'selday':selDay=el.dataset.date;render();break;
     case 'exportjson':exportJSON();break;
+    case 'exportfull':exportFull();break;
     case 'exportcsv':exportCSV();break;
     case 'importpick':{var f=$('#importfile');if(f)f.click();break}
     case 'lgadd':legend.push({prefix:'',kind:'塔位',text:''});saveLegend();break;
