@@ -914,6 +914,7 @@ function openEditor(id){
   if(isNew)c={signers:['自簽'],signDate:nowLocalInput()};
   editingId=isNew?null:c.id;autoFilled=false;clearPending();
   var F=feesOf(c),docs=c.docs||{},rl=relOf(c);
+  var sgm=String(c.signDate||'').match(/T(\d{2}:\d{2})/),sgt=sgm?{time:sgm[1],ap:apOfHour(+sgm[1].slice(0,2))}:{time:'',ap:''};
   var tt=splitTime(c.tempTime,c.tempAP),bt=splitTime(c.burialTime,c.burialAP),lt=splitTime(c.lingTime,c.lingAP);
   var h='<div class="sbar"><button class="btn" data-action="canceledit">取消</button><div style="font-weight:700">'+(isNew?'新增案件':'編輯案件')+'</div><button class="btn pri" data-action="savecase">儲存</button></div>';
   h+='<div class="grp" style="margin-top:6px"><h3>訂單圖片</h3><div id="photobox"></div><input type="file" id="f-photo" accept="image/*" hidden>'
@@ -926,7 +927,7 @@ function openEditor(id){
     +'<div class="fg"><label for="f-death">國曆歿日（民國.月.日）</label><input class="rd" id="f-death" inputmode="numeric" placeholder="115.12.04" autocomplete="off" value="'+esc(rocOf(c.death))+'"><div class="hint" id="h-death"></div></div></div>'
     +'<div style="margin-top:10px">'+fld('f-birthplace','出生地（縣市）',c.birthplace,'list="bpl" autocomplete="off"')+'<datalist id="bpl">'+BIRTHPLACES.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist></div>'
     +'<div class="row2" style="margin-top:10px">'+fld('f-relDec','亡者是權利人的（如 父）',rl.dec,'list="rll" autocomplete="off"')+fld('f-relHolder','權利人是亡者的（如 子）',rl.holder,'list="rll" autocomplete="off"')+'<datalist id="rll">'+RELS.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist></div><div class="hint" id="h-rel"></div></div>';
-  h+='<div class="grp"><h3>日期與時間</h3>'+dtBlock('bur','安正',c.burialDate,bt.ap,bt.time)+dtBlock('temp','暫放',c.tempDate,tt.ap,tt.time)
+  h+='<div class="grp"><h3>日期與時間</h3>'+dtBlock('sign','簽約時間',String(c.signDate||'').slice(0,10),sgt.ap,sgt.time)+dtBlock('bur','安正',c.burialDate,bt.ap,bt.time)+dtBlock('temp','暫放',c.tempDate,tt.ap,tt.time)
     +'<div class="row2" style="margin-top:6px"><div class="fg"><label for="f-balDate">尾款日期（民國.月.日）</label><input class="rd" id="f-balDate" inputmode="numeric" placeholder="115.12.12" autocomplete="off" value="'+esc(rocOf(c.balDate))+'"><div class="hint" id="h-balDate"></div></div>'
     +'<div class="fg"><label for="f-formDate">訂單日期（民國.月.日）</label><input class="rd" id="f-formDate" inputmode="numeric" placeholder="115.12.05" autocomplete="off" value="'+esc(rocOf(c.formDate))+'"><div class="hint" id="h-formDate"></div></div></div></div>';
   h+='<div class="grp"><h3>文件（勾選＝有狀況，右邊填「缺」或「OK」）</h3><div class="panel docp">'+DOCS.map(function(p){var d=docs[p[0]]||{};return '<div class="docrow"><label class="ck"><input type="checkbox" class="doc-on" data-k="'+p[0]+'"'+(d.on?' checked':'')+'>'+p[1]+'</label><span class="dsep">：</span><input class="doc-n" data-k="'+p[0]+'" placeholder="缺／OK" value="'+esc(d.note||'')+'"></div>'}).join('')+'</div></div>';
@@ -939,7 +940,7 @@ function openEditor(id){
   h+='<div class="grp"><h3>備註</h3><div class="fg"><label for="f-notes">可自由輸入文字</label><textarea id="f-notes">'+esc(c.notes)+'</textarea></div></div>';
   h+='<details class="paste" style="margin-top:20px"'+((c.funeral||c.sales||c.lingDate||c.raw)?' open':'')+'><summary>其他欄位（簽案人、安靈、簽約時間、原始文字）</summary>'
     +'<div class="fg" style="margin-top:10px"><span class="lbl">簽案人（可複選，再點一次取消）</span><div class="seg" id="signseg"></div><input id="f-signother" placeholder="輸入姓名" autocomplete="off" hidden></div>'
-    +'<div style="margin-top:10px">'+fld('f-sign','簽約時間',c.signDate,'type="datetime-local"')+'</div><div class="stampnote">'+(isNew?'按儲存時，會自動記下目前的日期與時間。':'系統記錄於 '+esc(fmtDT(c.createdAt))+(c.history&&c.history.length?'；最後編輯 '+esc(fmtDT(c.updatedAt)):''))+'</div>'
+    +'<div class="stampnote" style="margin-top:10px">'+(isNew?'按儲存時，會自動記下目前的日期與時間。':'系統記錄於 '+esc(fmtDT(c.createdAt))+(c.history&&c.history.length?'；最後編輯 '+esc(fmtDT(c.updatedAt)):''))+'</div>'
     +'<div style="margin-top:10px">'+dtBlock('ling','安靈',c.lingDate,lt.ap,lt.time)+'</div>'
     +'<div class="fg" style="margin-top:10px"><label for="f-raw">原始純文字（選填）</label><textarea id="f-raw" style="min-height:80px">'+esc(c.raw)+'</textarea></div></details>';
   openSheet(h);sheetMode='edit';
@@ -973,6 +974,11 @@ function collectDocs(){
     o[p[0]]={on:!!(on&&on.checked),note:n?n.value.trim():''};
   });return o;
 }
+function signVal(){
+  var d=dval('f-signD','簽約日期'),t=normTime(val('f-signT'));
+  if(t===null){badFields.push('簽約時間');t=''}
+  return d?(d+(t?'T'+t:'')):'';
+}
 function collect(){
   badFields=[];
   var codes=posList(),F=collectFees(),sum=feeSum(F);
@@ -982,7 +988,7 @@ function collect(){
     deceased:val('f-deceased'),birth:dval('f-birth','生日'),death:dval('f-death','歿日'),birthplace:val('f-birthplace'),
     relDec:val('f-relDec'),relHolder:val('f-relHolder'),
     funeral:val('f-funeral'),sales:'',
-    codes:codes,code:(codes[0]||{}).code||'',kind:(codes[0]||{}).kind||'',signDate:val('f-sign'),
+    codes:codes,code:(codes[0]||{}).code||'',kind:(codes[0]||{}).kind||'',signDate:signVal(),
     tempDate:dval('f-tempD','暫放日期'),tempTime:tb.time,tempAP:tb.ap,
     burialDate:dval('f-burD','安正日期'),burialTime:bb.time,burialAP:bb.ap,
     lingDate:dval('f-lingD','安靈日期'),lingTime:lb.time,lingAP:lb.ap,
@@ -1232,7 +1238,7 @@ document.addEventListener('click',function(ev){
     case 'pickphoto':{if(!assets){toast('目前無法上傳照片（需要有編輯權限的帳號）');break}var pf=$('#f-photo');if(pf)pf.click();break}
     case 'sign':{var sv2=el.dataset.v;if(sv2==='其他'){var so0=$('#f-signother');if(signOtherOn&&so0)signOther=so0.value;signOtherOn=!signOtherOn}else signSet[sv2]=!signSet[sv2];paintSigner();if(sv2==='其他'&&signOtherOn){var so=$('#f-signother');if(so)so.focus()}break}
     case 'cleardate':{
-      var gm={temp:['f-tempD','f-tempA','f-tempT'],ling:['f-lingD','f-lingA','f-lingT'],bur:['f-burD','f-burA','f-burT']}[el.dataset.g];
+      var gm={temp:['f-tempD','f-tempA','f-tempT'],ling:['f-lingD','f-lingA','f-lingT'],bur:['f-burD','f-burA','f-burT'],sign:['f-signD','f-signA','f-signT']}[el.dataset.g];
       if(gm){gm.forEach(function(x){setVal(x,'')});var hh=$('#h-'+gm[0]);if(hh)hh.textContent=''}
       toast('已清除，按儲存後生效');break}
     case 'lightbox':openLightbox();navPush('photo');break;
