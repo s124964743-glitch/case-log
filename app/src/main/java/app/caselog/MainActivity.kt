@@ -204,6 +204,11 @@ class MainActivity : ComponentActivity() {
         else web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
 
+    override fun onPause() {
+        super.onPause()
+        web.evaluateJavascript("window.__appPause&&window.__appPause()", null)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)

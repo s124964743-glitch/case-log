@@ -258,6 +258,8 @@ details.raw pre{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;font
 .lnk{border:0;background:none;color:var(--jade);text-decoration:underline;font-size:13px;padding:6px 0}
 u{text-underline-offset:3px;text-decoration-thickness:2px}
 .ev.bal{background:var(--red-soft);color:var(--red)}
+.c-pend{color:var(--red);font-weight:700;font-size:14px;margin-top:2px}
+.pendbar{color:var(--red);font-weight:600;font-size:14px;padding:10px 12px;margin:10px 0;border:1px solid var(--red);border-radius:12px;background:var(--red-soft)}
 </style>
 
 <div class="shell">
@@ -649,6 +651,7 @@ function cardHTML(c){
   var who=[c.funeral,c.sales].filter(Boolean).join('　');
   return '<button class="card" data-action="open" data-id="'+esc(c.id)+'">'
     +'<div class="c-top"><span class="c-name">'+esc(namesOf(c))+'</span><span class="kind">'+esc(kindsOf(c))+'</span></div>'
+    +(c.needsConfirm?'<div class="c-pend">自動帶入，待確認</div>':'')
     +(codesOf(c).length?'<div class="c-code">'+codesOf(c).map(function(k,_i,a){return '<span class="code">'+esc(k.code)+'</span>'}).join('　')+'</div>':'')
     +(who?'<div class="c-sub">'+esc(who)+'</div>':'')
     +(pr.length?'<div class="c-price">'+esc(pr.join('　'))+'</div>':'')
@@ -787,6 +790,7 @@ function renderDetail(id,keepScroll){
     if(pw&&pw.warn)h+='<div class="where" style="color:var(--red)">⚠ '+esc(pw.warn)+'</div>';
   });
   h+='</div>';
+  if(c.needsConfirm)h+='<div class="pendbar">自動帶入，待確認：請按右上角「編輯」檢查內容，確認無誤後按「儲存」。</div>';
   var hl=c.history||[];
   h+='<div class="panel">';
   if(c.formDate)h+=irow('訂單日期',fmtDate(c.formDate));
@@ -909,7 +913,7 @@ function dtBlock(key,label,date,ap,time,clearG){
 function openEditor(id){
   var c=id?byId(id):null,isNew=!c;
   if(isNew)c={signers:['自簽'],signDate:nowLocalInput()};
-  editingId=isNew?null:c.id;clearPending();
+  editingId=isNew?null:c.id;autoFilled=false;clearPending();
   var F=feesOf(c),docs=c.docs||{},rl=relOf(c);
   var tt=splitTime(c.tempTime,c.tempAP),bt=splitTime(c.burialTime,c.burialAP),lt=splitTime(c.lingTime,c.lingAP);
   var h='<div class="sbar"><button class="btn" data-action="canceledit">取消</button><div style="font-weight:700">'+(isNew?'新增案件':'編輯案件')+'</div><button class="btn pri" data-action="savecase">儲存</button></div>';
@@ -1074,7 +1078,7 @@ function curSigners(){
   if(signOtherOn)(val('f-signother')||'').split(/[、,，]/).forEach(function(x){x=x.trim();if(x&&out.indexOf(x)<0)out.push(x)});
   return out;
 }
-var saving=false,pendingPhoto=null;
+var saving=false,pendingPhoto=null,autoFilled=false;
 function clearPending(){if(pendingPhoto){try{URL.revokeObjectURL(pendingPhoto.url)}catch(e){}pendingPhoto=null}}
 function setPending(file){clearPending();pendingPhoto={file:file,url:URL.createObjectURL(file)};paintPhoto()}
 function prepImage(file){
@@ -1104,6 +1108,20 @@ function paintPhoto(){
     box.innerHTML='<p class="muted pad">尚未上傳訂單照片。</p>';note.textContent='';
   }
 }
+function autoSaveDraft(){
+  if(sheetMode!=='edit'||!autoFilled||saving||!$('#f-holder'))return;
+  var d;try{d=collect()}catch(e){return}
+  if(!d.holder&&!d.deceased&&!d.code)return;
+  var base=editingId?byId(editingId):null,c=Object.assign({},base||{},d);
+  if(!c.id){c.id=newId();c.createdAt=new Date().toISOString()}
+  else{var ch=changedLabels(base,c);if(ch.length)c.history=(base.history||[]).concat([{t:new Date().toISOString(),c:ch.concat(['自動帶入（暫存）'])}]).slice(-50)}
+  c.needsConfirm=true;
+  editingId=c.id;
+  saveCase(c);
+}
+window.__appPause=autoSaveDraft;
+document.addEventListener('visibilitychange',function(){if(document.hidden)autoSaveDraft()});
+window.addEventListener('pagehide',autoSaveDraft);
 function doSave(){
   if(saving)return;
   var d=collect();
@@ -1111,7 +1129,9 @@ function doSave(){
   if(!d.holder&&!d.deceased&&!d.code){toast('請至少填一個姓名或位置');return}
   var base=editingId?byId(editingId):null,c=Object.assign({},base||{},d),isNew=!c.id,pend=pendingPhoto;
   if(isNew){c.id=newId();c.createdAt=new Date().toISOString()}
+  var wasPend=!!(base&&base.needsConfirm);c.needsConfirm=false;autoFilled=false;
   var ch=isNew?[]:changedLabels(base,c);
+  if(wasPend)ch.push('確認自動帶入');
   if(!isNew&&!ch.length&&!pend){toast('沒有變更');afterSave(c.id,false);return}
   var prev=base&&base.photo;
   function finish(){
@@ -1208,7 +1228,7 @@ document.addEventListener('click',function(ev){
     case 'edit':openEditor(id);navPush('edit');break;
     case 'canceledit':closeTop();break;
     case 'savecase':doSave();break;
-    case 'parse':{var t=val('f-paste');if(!t){toast('請先貼上文字');break}applyParsed(parseLine(t));toast('已帶入，請確認後儲存',3200);break}
+    case 'parse':{var t=val('f-paste');if(!t){toast('請先貼上文字');break}applyParsed(parseLine(t));autoFilled=true;toast('已帶入，請確認後儲存',3200);break}
     case 'tgl':{var c=byId(curId);if(c){var n=Object.assign({},c);n[el.dataset.f]=!n[el.dataset.f];n.history=(c.history||[]).concat([{t:new Date().toISOString(),c:changedLabels(c,n)}]).slice(-50);saveCase(n)}break}
     case 'pickphoto':{if(!assets){toast('目前無法上傳照片（需要有編輯權限的帳號）');break}var pf=$('#f-photo');if(pf)pf.click();break}
     case 'sign':{var sv2=el.dataset.v;if(sv2==='其他'){var so0=$('#f-signother');if(signOtherOn&&so0)signOther=so0.value;signOtherOn=!signOtherOn}else signSet[sv2]=!signSet[sv2];paintSigner();if(sv2==='其他'&&signOtherOn){var so=$('#f-signother');if(so)so.focus()}break}
