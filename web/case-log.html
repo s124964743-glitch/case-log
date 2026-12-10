@@ -269,6 +269,8 @@ u{text-underline-offset:3px;text-decoration-thickness:2px}
 .cal-g button{min-height:44px;border:0;background:transparent;color:var(--fg);font-size:16px;border-radius:50%}
 .cal-g button.today{border:1px solid var(--jade)}.cal-g button.sel{background:var(--jade);color:var(--jade-ink)}
 .cal-f{display:flex;gap:8px;justify-content:space-between;margin-top:8px}.cal-f button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);border-radius:12px;font-size:15px}
+.up.done{opacity:.6}.up.done .nm,.up.done .sb,.up.done .d,.up.done small{color:var(--muted);text-decoration:line-through}.up.done .tag{background:var(--surface2);color:var(--muted)}
+.donebtn{width:100%;margin:8px 0;min-height:48px;font-size:16px}.donebar{margin:8px 0;padding:10px 12px;border-radius:12px;background:var(--surface2);color:var(--muted);font-size:14px}
 .card.due{border:2px solid var(--red);background:var(--red-soft)}
 .c-pend{color:var(--red);font-weight:700;font-size:14px;margin-top:2px}
 .pendbar{color:var(--red);font-weight:600;font-size:14px;padding:10px 12px;margin:10px 0;border:1px solid var(--red);border-radius:12px;background:var(--red-soft)}
@@ -445,7 +447,7 @@ function codesOf(c){
 }
 function codesSig(c){return codesOf(c).map(function(k){return k.code+'|'+(k.kind||'')+'|'+(Number(k.price)||0)+'|'+(Number(k.mgmt)||0)}).join(';')}
 function kindsOf(c){var o=[];codesOf(c).forEach(function(k){if(k.kind&&o.indexOf(k.kind)<0)o.push(k.kind)});return o.join('＋')}
-var TRACK=[['plans','辦理項目'],['tempPlace','暫放位置'],['lingKind','安靈方式'],['status','狀態'],['holdUntil','保留到期日'],['holder','權利人'],['deceased','亡者'],['funeral','禮儀社'],['sales','業務'],['code','位號'],['signDate','簽約時間'],['tempDate','暫放日期'],['tempTime','暫放時間'],['lingDate','安靈日期'],['lingTime','安靈時間'],['burialDate','安正日期'],['burialTime','安正時間'],['price','位價'],['mgmt','管理費'],['discount','折讓'],['deposit','訂金'],['balancePaid','尾款'],['deedGiven','權證'],['signer','簽案人'],['notes','備註'],['raw','原始文字']];
+var TRACK=[['doneDates','完成標記'],['plans','辦理項目'],['tempPlace','暫放位置'],['lingKind','安靈方式'],['status','狀態'],['holdUntil','保留到期日'],['holder','權利人'],['deceased','亡者'],['funeral','禮儀社'],['sales','業務'],['code','位號'],['signDate','簽約時間'],['tempDate','暫放日期'],['tempTime','暫放時間'],['lingDate','安靈日期'],['lingTime','安靈時間'],['burialDate','安正日期'],['burialTime','安正時間'],['price','位價'],['mgmt','管理費'],['discount','折讓'],['deposit','訂金'],['balancePaid','尾款'],['deedGiven','權證'],['signer','簽案人'],['notes','備註'],['raw','原始文字']];
 function changedLabels(o,n){
   var out=[];
   TRACK.forEach(function(p){
@@ -699,9 +701,11 @@ function cardHTML(c){
     +'<div class="tags">'+tags+'</div>'
     +'<div class="c-stamp">記錄 '+esc(fmtDT(c.createdAt))+((c.history&&c.history.length)?'　編輯 '+esc(fmtDT(c.updatedAt)):'')+'</div></button>';
 }
+function isDoneOn(c,d){return Array.isArray(c&&c.doneDates)&&c.doneDates.indexOf(d)>=0}
+var detailDate='';
 function upRow(e){
   var d=dayDiff(e.date),c=e.c,wd='週'+WD[parseISO(e.date).getDay()];
-  return '<button class="up'+(d===0?' today':'')+'" data-action="open" data-id="'+esc(c.id)+'">'
+  return '<button class="up'+(d===0?' today':'')+(isDoneOn(c,e.date)?' done':'')+'" data-action="open" data-id="'+esc(c.id)+'" data-date="'+e.date+'">'
     +'<div class="d">'+relLabel(e.date)+'<small>'+mdOf(e.date)+' '+wd+'</small></div>'
     +'<div><div class="nm">'+esc(namesOf(c))+'</div><div class="sb">'+esc([codesOf(c).map(function(k){return k.code}).join(' '),e.time].filter(Boolean).join('　'))+'</div></div>'
     +'<span class="tag '+({tmp:'t-amber',bur:'t-jade',ling:'t-sky',bal:'t-red'}[evCls(e)])+'">'+e.type+'</span></button>';
@@ -823,6 +827,8 @@ function renderDetail(id,keepScroll){
   var m=moneyCalc(c),rel=relatedOf(c),cds=codesOf(c),F=feesOf(c);
   var sc=keepScroll?$('#sheet').scrollTop:0;
   var h='<div class="sbar"><button class="btn" data-action="close">‹ 返回</button><button class="btn" data-action="edit" data-id="'+esc(c.id)+'">編輯</button></div>';
+  var dd0=detailDate||todayISO(),dlab=dd0===todayISO()?'今天':mdOf(dd0);
+  h+=isDoneOn(c,dd0)?'<div class="donebar">✓ '+dlab+'已完成（按錯可按「編輯」取消）</div>':'<button class="btn pri donebtn" data-action="markdone" data-id="'+esc(c.id)+'" data-date="'+dd0+'">✓ 完成（'+dlab+'）</button>';
   h+='<div class="dh"><h1 class="nm">'+esc(namesOf(c))+'</h1>';
   cds.forEach(function(k){
     var pw=parseCode(k.code),ds=pw?pw.desc:'';
@@ -964,6 +970,7 @@ function openEditor(id){
     +'<div class="fg" style="margin-top:10px"><span class="lbl">辦理項目（可複選）</span><div class="plans">'+PLANS.map(function(x){return '<label class="ck"><input type="checkbox" class="plan" value="'+x+'"'+(hasPlan(c,x)?' checked':'')+'>'+x+'</label>'}).join('')+'</div></div>'
     +'<div class="fg" id="tpbox" style="'+(hasPlan(c,'暫放')?'':'display:none')+'"><label for="f-tempPlace">暫放位置（例：BE8 BW8，可填多個）</label><input id="f-tempPlace" autocapitalize="characters" autocomplete="off" value="'+esc(c.tempPlace||'')+'"></div>'
     +'<div class="fg" id="lkbox" style="'+(hasPlan(c,'安靈')?'':'display:none')+'"><span class="lbl">安靈位置</span><div class="plans"><label class="ck"><input type="radio" name="lingKind" value="暫牌一年位置"'+(c.lingKind==='暫牌一年位置'?' checked':'')+'>暫牌一年位置</label><label class="ck"><input type="radio" name="lingKind" value="香火貼罐"'+(c.lingKind==='香火貼罐'?' checked':'')+'>香火貼罐（同塔位位置）</label></div></div></div>';
+  if((c.doneDates||[]).length)h+='<div class="grp"><h3>已完成</h3>'+c.doneDates.map(function(d){return '<label class="ck"><input type="checkbox" class="donechk" value="'+d+'" checked>'+esc(fmtDate(d))+' 已完成（取消勾選即恢復）</label>'}).join('')+'</div>';
   h+='<div class="grp"><h3>權利人與往生菩薩</h3><div class="row2">'+fld('f-holder','權利人姓名',c.holder,'autocomplete="off"')+fld('f-deceased','往生菩薩姓名',c.deceased,'autocomplete="off"')+'</div><div style="margin-top:10px">'+fld('f-funeral','禮儀社/業務（例：萬安吳雅婷.水水）',[c.funeral,c.sales].filter(Boolean).join('.'),'autocomplete="off"')+'</div></div>';
   h+='<div class="grp"><h3>位置（可填多個，用空格隔開）</h3>'+POS.map(function(p){var vis=p[0]==='塔位'||!!codesOfKind(c,p[0])||planNeeds(c,p[0]);return '<div class="fg posrow" id="pr-'+p[2]+'" style="margin-bottom:10px'+(vis?'':';display:none')+'"><label for="'+p[2]+'">'+p[1]+'</label><input class="pos" id="'+p[2]+'" data-kind="'+p[0]+'" placeholder="'+p[3]+'" autocapitalize="characters" autocomplete="off" value="'+esc(codesOfKind(c,p[0]))+'"><div class="hint" id="h-'+p[2]+'"></div></div>'}).join('')
     +'<button type="button" class="btn sm posadd" data-action="posadd">＋新增</button><div id="posmenu" hidden>'+POS.filter(function(p){return p[0]!=='塔位'}).map(function(p){return '<button type="button" class="btn sm" data-action="posshow" data-k="'+p[2]+'">'+p[1].replace(/（.*）/,'')+'</button>'}).join('')+'</div></div>';
@@ -1031,6 +1038,7 @@ function collect(){
     plans:Array.prototype.map.call(document.querySelectorAll('.plan:checked'),function(x){return x.value}),
     tempPlace:($('.plan[value="暫放"]')&&$('.plan[value="暫放"]').checked)?val('f-tempPlace').toUpperCase():'',
     lingKind:(($('.plan[value="安靈"]')&&$('.plan[value="安靈"]').checked)&&$('input[name=lingKind]:checked'))?$('input[name=lingKind]:checked').value:'',
+    doneDates:(function(){var l=document.querySelectorAll('.donechk');if(!l.length)return [];return Array.prototype.filter.call(l,function(x){return x.checked}).map(function(x){return x.value})})(),
     holder:val('f-holder'),
     deceased:val('f-deceased'),
     rel:relNorm(val('f-rel')),relDec:'',relHolder:'',
@@ -1321,7 +1329,8 @@ document.addEventListener('click',function(ev){
     case 'tab':view=el.dataset.v;render();window.scrollTo(0,0);break;
     case 'filter':filter=el.dataset.f;render();break;
     case 'clearq':q='';$('#q').value='';render();break;
-    case 'open':renderDetail(id);navPush('detail');break;
+    case 'open':detailDate=el.dataset.date||'';renderDetail(id);navPush('detail');break;
+    case 'markdone':{var cc=byId(id);if(cc){var dd=el.dataset.date,l=(cc.doneDates||[]).slice();if(l.indexOf(dd)<0)l.push(dd);saveCase(Object.assign({},cc,{doneDates:l}));renderDetail(id,true);toast('已標記完成')}break}
     case 'close':closeTop();break;
     case 'new':openEditor(null);navPush('edit');break;
     case 'edit':openEditor(id);navPush('edit');break;
