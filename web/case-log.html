@@ -258,6 +258,17 @@ details.raw pre{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;font
 .lnk{border:0;background:none;color:var(--jade);text-decoration:underline;font-size:13px;padding:6px 0}
 u{text-underline-offset:3px;text-decoration-thickness:2px}
 .ev.bal{background:var(--red-soft);color:var(--red)}
+.posadd{margin-top:4px}#posmenu{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#posmenu[hidden]{display:none}
+.plans{display:flex;flex-wrap:wrap;gap:4px 18px}
+#calpop{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center}
+.cal-in{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:12px;width:min(92vw,360px)}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.cal-h b{font-size:16px}
+.cal-h button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--jade);font-size:22px;border-radius:10px}
+.cal-w,.cal-g{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.cal-w span{font-size:13px;color:var(--muted);padding:4px 0}
+.cal-g button{min-height:44px;border:0;background:transparent;color:var(--fg);font-size:16px;border-radius:50%}
+.cal-g button.today{border:1px solid var(--jade)}.cal-g button.sel{background:var(--jade);color:var(--jade-ink)}
+.cal-f{display:flex;gap:8px;justify-content:space-between;margin-top:8px}.cal-f button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);border-radius:12px;font-size:15px}
 .card.due{border:2px solid var(--red);background:var(--red-soft)}
 .c-pend{color:var(--red);font-weight:700;font-size:14px;margin-top:2px}
 .pendbar{color:var(--red);font-weight:600;font-size:14px;padding:10px 12px;margin:10px 0;border:1px solid var(--red);border-radius:12px;background:var(--red-soft)}
@@ -434,7 +445,7 @@ function codesOf(c){
 }
 function codesSig(c){return codesOf(c).map(function(k){return k.code+'|'+(k.kind||'')+'|'+(Number(k.price)||0)+'|'+(Number(k.mgmt)||0)}).join(';')}
 function kindsOf(c){var o=[];codesOf(c).forEach(function(k){if(k.kind&&o.indexOf(k.kind)<0)o.push(k.kind)});return o.join('＋')}
-var TRACK=[['status','狀態'],['holdUntil','保留到期日'],['holder','權利人'],['deceased','亡者'],['funeral','禮儀社'],['sales','業務'],['code','位號'],['signDate','簽約時間'],['tempDate','暫放日期'],['tempTime','暫放時間'],['lingDate','安靈日期'],['lingTime','安靈時間'],['burialDate','安正日期'],['burialTime','安正時間'],['price','位價'],['mgmt','管理費'],['discount','折讓'],['deposit','訂金'],['balancePaid','尾款'],['deedGiven','權證'],['signer','簽案人'],['notes','備註'],['raw','原始文字']];
+var TRACK=[['plans','辦理項目'],['tempPlace','暫放位置'],['lingKind','安靈方式'],['status','狀態'],['holdUntil','保留到期日'],['holder','權利人'],['deceased','亡者'],['funeral','禮儀社'],['sales','業務'],['code','位號'],['signDate','簽約時間'],['tempDate','暫放日期'],['tempTime','暫放時間'],['lingDate','安靈日期'],['lingTime','安靈時間'],['burialDate','安正日期'],['burialTime','安正時間'],['price','位價'],['mgmt','管理費'],['discount','折讓'],['deposit','訂金'],['balancePaid','尾款'],['deedGiven','權證'],['signer','簽案人'],['notes','備註'],['raw','原始文字']];
 function changedLabels(o,n){
   var out=[];
   TRACK.forEach(function(p){
@@ -598,6 +609,16 @@ function byId(id){for(var i=0;i<cases.length;i++){if(cases[i].id===id)return cas
 function shortName(c){return String(c.holder||c.deceased||'').slice(0,3)}
 function namesOf(c){return [c.holder,c.deceased].filter(Boolean).join(' / ')||'（未填姓名）'}
 function sortKey(c){return c.burialDate||c.tempDate||String(c.signDate||'').slice(0,10)||String(c.createdAt||'').slice(0,10)||''}
+var PLANS=['暫放','安靈','暫塔','暫牌','直接正位'];
+function hasPlan(c,x){return Array.isArray(c&&c.plans)&&c.plans.indexOf(x)>=0}
+function planNeeds(c,kind){return (kind==='暫寄一年塔位'&&hasPlan(c,'暫塔'))||(kind==='暫寄一年牌位'&&(hasPlan(c,'暫牌')||(hasPlan(c,'安靈')&&c.lingKind==='暫牌一年位置')))}
+function planLine(c){
+  if(!c||!Array.isArray(c.plans)||!c.plans.length)return '';
+  return c.plans.map(function(x){
+    if(x==='暫放')return c.tempPlace?'暫放 '+c.tempPlace:'暫放';
+    if(x==='安靈')return c.lingKind?'安靈（'+(c.lingKind==='香火貼罐'?'香火貼罐':'暫牌一年')+'）':'安靈';
+    return x}).join('｜');
+}
 var TEMPMODES=['暫放區','原位浮盤'];
 function tempModeTag(c){return c&&c.tempMode?'（'+c.tempMode+'）':''}
 function eventsOf(c){
@@ -635,7 +656,7 @@ function saveLegend(){
 }
 
 /* ---------- search ---------- */
-function haystack(c){return norm([c.status,signerOf(c),c.holder,c.deceased,codesOf(c).map(function(k){return k.code+' '+(k.kind||'')}).join(' '),c.funeral,c.sales,c.notes,c.raw].join(' '))}
+function haystack(c){return norm([c.status,planLine(c),signerOf(c),c.holder,c.deceased,codesOf(c).map(function(k){return k.code+' '+(k.kind||'')}).join(' '),c.funeral,c.sales,c.notes,c.raw].join(' '))}
 function matches(c){
   var toks=q.trim().split(/\s+/).filter(Boolean).map(norm);
   if(toks.length){var h=haystack(c);for(var i=0;i<toks.length;i++){if(h.indexOf(toks[i])<0)return false}}
@@ -670,6 +691,7 @@ function cardHTML(c){
   return '<button class="card'+(due?' due':'')+'" data-action="open" data-id="'+esc(c.id)+'">'
     +'<div class="c-top"><span class="c-name">'+esc(namesOf(c))+'</span><span class="kind">'+esc(kindsOf(c))+'</span></div>'
     +(c.needsConfirm?'<div class="c-pend">自動帶入，待確認</div>':'')
+    +(planLine(c)?'<div class="c-sub">'+esc(planLine(c))+'</div>':'')
     +(codesOf(c).length?'<div class="c-code">'+codesOf(c).map(function(k,_i,a){return '<span class="code">'+esc(k.code)+'</span>'}).join('　')+'</div>':'')
     +(who?'<div class="c-sub">'+esc(who)+'</div>':'')
     +(pr.length?'<div class="c-price">'+esc(pr.join('　'))+'</div>':'')
@@ -817,7 +839,7 @@ function renderDetail(id,keepScroll){
   h+=irow('記錄時間',fmtDT(c.createdAt)||'—');
   h+=irow('最後編輯',hl.length?fmtDT(c.updatedAt):'尚未編輯');
   h+='</div>';
-  if(c.status)h+='<div class="panel"><div class="ph">狀態</div>'+irow('目前',esc(c.status)+(c.status==='保留'&&c.holdUntil?'　保留至 '+esc(fmtDate(c.holdUntil)):'')+(holdDue(c)?'　（已到期）':''),true)+'</div>';
+  if(c.status||planLine(c))h+='<div class="panel"><div class="ph">狀態</div>'+(c.status?irow('目前',esc(c.status)+(c.status==='保留'&&c.holdUntil?'　保留至 '+esc(fmtDate(c.holdUntil)):'')+(holdDue(c)?'　（已到期）':''),true):'')+(planLine(c)?irow('辦理項目',planLine(c)):'')+'</div>';
   h+='<div class="panel"><div class="ph">權利人</div>';
   h+=irow('姓名',c.holder||'—');
   h+='</div>';
@@ -921,8 +943,8 @@ var RELS=['父','母','夫','妻','子','女','兄','弟','姊','妹','祖父','
 function fld(id,label,val,attrs){return '<div class="fg"><label for="'+id+'">'+label+'</label><input id="'+id+'" value="'+esc(val)+'" '+(attrs||'')+'></div>'}
 function dtBlock(key,label,date,ap,time,clearG){
   return '<div class="dtb"><div class="lbl">'+label+'</div><div class="row2">'
-    +'<div class="fg"><label for="f-'+key+'D">日期（民國.月.日）</label><input class="rd" id="f-'+key+'D" inputmode="numeric" placeholder="115.12.05" autocomplete="off" value="'+esc(rocOf(date))+'"></div>'
-    +'<div class="fg"><label for="f-'+key+'A">上午／下午</label><select id="f-'+key+'A"><option value="">不選</option><option'+(ap==='上午'?' selected':'')+'>上午</option><option'+(ap==='下午'?' selected':'')+'>下午</option></select></div>'
+    +'<div class="fg"><label for="f-'+key+'D">日期（民國.月.日）</label><input class="rd" readonly id="f-'+key+'D" inputmode="numeric" placeholder="115.12.05" autocomplete="off" value="'+esc(rocOf(date))+'"></div>'
+    +'<div class="fg" id="f-'+key+'Aw"'+(time?' style="display:none"':'')+'><label for="f-'+key+'A">上午／下午（沒填時間才需要選）</label><select id="f-'+key+'A"><option value="">不選</option><option'+(ap==='上午'?' selected':'')+'>上午</option><option'+(ap==='下午'?' selected':'')+'>下午</option></select></div>'
     +'<div class="fg"><label for="f-'+key+'T">時間（24 小時，如 15:00）</label><input class="tm" id="f-'+key+'T" inputmode="numeric" placeholder="15:00" autocomplete="off" value="'+esc(time)+'"></div>'
     +'<button type="button" class="btn sm" data-action="cleardate" data-g="'+key+'">清除'+label+'</button></div><div class="hint" id="h-'+key+'D"></div></div>';
 }
@@ -938,13 +960,14 @@ function openEditor(id){
     +'<div class="btnrow" style="margin-top:8px"><button type="button" class="btn pri" data-action="pickphoto">上傳／更換訂單照片</button></div><div class="stampnote" id="photonote"></div></div>';
   h+='<details class="paste"><summary>貼上文字以自動帶入</summary><textarea id="f-paste" placeholder="把整段記錄文字貼在這裡"></textarea><div style="margin-top:8px"><button class="btn" data-action="parse">解析並填入</button></div><div class="hint" id="parsehint"></div></details>';
   h+='<div class="grp"><h3>狀態</h3><div class="stbar"><label class="ck"><input type="checkbox" id="f-st-deal"'+(c.status==='成交'?' checked':'')+'>成交</label><label class="ck"><input type="checkbox" id="f-st-hold"'+(c.status==='保留'?' checked':'')+'>保留</label></div>'
-    +'<div class="fg" id="holdbox" style="margin-top:8px'+(c.status==='保留'?'':';display:none')+'"><label for="f-holdD">保留到期日（民國.月.日）</label><input class="rd" id="f-holdD" inputmode="numeric" placeholder="115.12.20" autocomplete="off" value="'+esc(rocOf(c.holdUntil))+'"><div class="hint" id="h-holdD"></div></div></div>';
+    +'<div class="fg" id="holdbox" style="margin-top:8px'+(c.status==='保留'?'':';display:none')+'"><label for="f-holdD">保留到期日（民國.月.日）</label><input class="rd" readonly id="f-holdD" inputmode="numeric" placeholder="115.12.20" autocomplete="off" value="'+esc(rocOf(c.holdUntil))+'"><div class="hint" id="h-holdD"></div></div>'
+    +'<div class="fg" style="margin-top:10px"><span class="lbl">辦理項目（可複選）</span><div class="plans">'+PLANS.map(function(x){return '<label class="ck"><input type="checkbox" class="plan" value="'+x+'"'+(hasPlan(c,x)?' checked':'')+'>'+x+'</label>'}).join('')+'</div></div>'
+    +'<div class="fg" id="tpbox" style="'+(hasPlan(c,'暫放')?'':'display:none')+'"><label for="f-tempPlace">暫放位置（例：BE8 BW8，可填多個）</label><input id="f-tempPlace" autocapitalize="characters" autocomplete="off" value="'+esc(c.tempPlace||'')+'"></div>'
+    +'<div class="fg" id="lkbox" style="'+(hasPlan(c,'安靈')?'':'display:none')+'"><span class="lbl">安靈位置</span><div class="plans"><label class="ck"><input type="radio" name="lingKind" value="暫牌一年位置"'+(c.lingKind==='暫牌一年位置'?' checked':'')+'>暫牌一年位置</label><label class="ck"><input type="radio" name="lingKind" value="香火貼罐"'+(c.lingKind==='香火貼罐'?' checked':'')+'>香火貼罐（同塔位位置）</label></div></div></div>';
   h+='<div class="grp"><h3>權利人與往生菩薩</h3><div class="row2">'+fld('f-holder','權利人姓名',c.holder,'autocomplete="off"')+fld('f-deceased','往生菩薩姓名',c.deceased,'autocomplete="off"')+'</div><div style="margin-top:10px">'+fld('f-funeral','禮儀社/業務（例：萬安吳雅婷.水水）',[c.funeral,c.sales].filter(Boolean).join('.'),'autocomplete="off"')+'</div></div>';
-  h+='<div class="grp"><h3>位置（可填多個，用空格隔開）</h3>'+POS.map(function(p){return '<div class="fg" style="margin-bottom:10px"><label for="'+p[2]+'">'+p[1]+'</label><input class="pos" id="'+p[2]+'" data-kind="'+p[0]+'" placeholder="'+p[3]+'" autocapitalize="characters" autocomplete="off" value="'+esc(codesOfKind(c,p[0]))+'"><div class="hint" id="h-'+p[2]+'"></div></div>'}).join('')+'</div>';
+  h+='<div class="grp"><h3>位置（可填多個，用空格隔開）</h3>'+POS.map(function(p){var vis=p[0]==='塔位'||!!codesOfKind(c,p[0])||planNeeds(c,p[0]);return '<div class="fg posrow" id="pr-'+p[2]+'" style="margin-bottom:10px'+(vis?'':';display:none')+'"><label for="'+p[2]+'">'+p[1]+'</label><input class="pos" id="'+p[2]+'" data-kind="'+p[0]+'" placeholder="'+p[3]+'" autocapitalize="characters" autocomplete="off" value="'+esc(codesOfKind(c,p[0]))+'"><div class="hint" id="h-'+p[2]+'"></div></div>'}).join('')
+    +'<button type="button" class="btn sm posadd" data-action="posadd">＋新增</button><div id="posmenu" hidden>'+POS.filter(function(p){return p[0]!=='塔位'}).map(function(p){return '<button type="button" class="btn sm" data-action="posshow" data-k="'+p[2]+'">'+p[1].replace(/（.*）/,'')+'</button>'}).join('')+'</div></div>';
   h+='<div class="grp"><h3>關係</h3>'+fld('f-rel','與權利人關係',relNorm(relStr(c)),'list="rll" autocomplete="off" placeholder="例：.父子（父是權利人）　父.子（子是權利人）"')+'<datalist id="rll">'+RELS.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist><div class="hint" id="h-rel"></div></div>';
-  h+='<div class="grp"><h3>日期與時間</h3>'+dtBlock('sign','簽約時間',String(c.signDate||'').slice(0,10),sgt.ap,sgt.time)+dtBlock('bur','安正',c.burialDate,bt.ap,bt.time)+dtBlock('temp','暫放',c.tempDate,tt.ap,tt.time)+'<div class="fg" style="margin-top:6px"><label for="f-tempMode">塔位暫放方式</label><select id="f-tempMode"><option value="">不選</option>'+TEMPMODES.map(function(x){return '<option'+(c.tempMode===x?' selected':'')+'>'+x+'</option>'}).join('')+'</select></div>'
-    +'<div class="row2" style="margin-top:6px"><div class="fg"><label for="f-balDate">尾款日期（民國.月.日）</label><input class="rd" id="f-balDate" inputmode="numeric" placeholder="115.12.12" autocomplete="off" value="'+esc(rocOf(c.balDate))+'"><div class="hint" id="h-balDate"></div></div>'
-    +'<div class="fg"><label for="f-formDate">訂單日期（民國.月.日）</label><input class="rd" id="f-formDate" inputmode="numeric" placeholder="115.12.05" autocomplete="off" value="'+esc(rocOf(c.formDate))+'"><div class="hint" id="h-formDate"></div></div></div></div>';
   h+='<div class="grp"><h3>文件（勾選＝有狀況，右邊填「缺」或「OK」）</h3><div class="panel docp">'+DOCS.map(function(p){var d=docs[p[0]]||{};return '<div class="docrow"><label class="ck"><input type="checkbox" class="doc-on" data-k="'+p[0]+'"'+(d.on?' checked':'')+'>'+p[1]+'</label><span class="dsep">：</span><input class="doc-n" data-k="'+p[0]+'" placeholder="缺／OK" value="'+esc(d.note||'')+'"></div>'}).join('')+'</div></div>';
   h+='<div class="grp"><h3>費用明細（單位：萬元，只能輸入數字，例如 2.5）</h3><div class="feegrid">'
     +FEE_ITEMS.map(function(p){return '<div class="fg"><label for="fe-'+p[0]+'">'+p[1]+'</label><div class="unit"><input class="fee" id="fe-'+p[0]+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F[p[0]]))+'"><span>萬</span></div></div>'}).join('')
@@ -954,11 +977,14 @@ function openEditor(id){
     +'<div class="fg"><label for="fe-balance">尾款金額（自動計算，可手動改）</label><div class="unit"><input class="fee" id="fe-balance" data-auto="'+((isNew||F.balance===Math.max(0,F.total-F.down))?'1':'0')+'" inputmode="decimal" autocomplete="off" value="'+esc(toWan(F.balance))+'"><span>萬</span></div></div></div><div class="hint" id="feehint"></div>'
     +'<label class="ck"><input type="checkbox" id="f-paid"'+(c.balancePaid?' checked':'')+'>尾款已收齊</label><label class="ck"><input type="checkbox" id="f-deed"'+(c.deedGiven?' checked':'')+'>權證已給</label></div>';
   h+='<div class="grp"><h3>備註</h3><div class="fg"><label for="f-notes">可自由輸入文字</label><textarea id="f-notes">'+esc(c.notes)+'</textarea></div></div>';
-  h+='<details class="paste" style="margin-top:20px"'+((c.funeral||c.sales||c.lingDate||c.raw)?' open':'')+'><summary>其他欄位（簽案人、安靈、簽約時間、原始文字）</summary>'
+  h+='<details class="paste" style="margin-top:20px"'+((c.funeral||c.sales||c.lingDate||c.raw)?' open':'')+'><summary>其他欄位（簽案人、記錄時間、原始文字）</summary>'
     +'<div class="fg" style="margin-top:10px"><span class="lbl">簽案人（可複選，再點一次取消）</span><div class="seg" id="signseg"></div><input id="f-signother" placeholder="輸入姓名" autocomplete="off" hidden></div>'
     +'<div class="stampnote" style="margin-top:10px">'+(isNew?'按儲存時，會自動記下目前的日期與時間。':'系統記錄於 '+esc(fmtDT(c.createdAt))+(c.history&&c.history.length?'；最後編輯 '+esc(fmtDT(c.updatedAt)):''))+'</div>'
-    +'<div style="margin-top:10px">'+dtBlock('ling','安靈',c.lingDate,lt.ap,lt.time)+'</div>'
     +'<div class="fg" style="margin-top:10px"><label for="f-raw">原始純文字（選填）</label><textarea id="f-raw" style="min-height:80px">'+esc(c.raw)+'</textarea></div></details>';
+  var dgrp='<div class="grp"><h3>日期與時間</h3>'+dtBlock('sign','簽約時間',String(c.signDate||'').slice(0,10),sgt.ap,sgt.time)+dtBlock('bur','安正',c.burialDate,bt.ap,bt.time)+dtBlock('temp','暫放',c.tempDate,tt.ap,tt.time)+'<div class="fg" style="margin-top:6px"><label for="f-tempMode">塔位暫放方式</label><select id="f-tempMode"><option value="">不選</option>'+TEMPMODES.map(function(x){return '<option'+(c.tempMode===x?' selected':'')+'>'+x+'</option>'}).join('')+'</select></div>'
+    +'<div class="row2" style="margin-top:6px"><div class="fg"><label for="f-balDate">尾款日期（民國.月.日）</label><input class="rd" readonly id="f-balDate" inputmode="numeric" placeholder="115.12.12" autocomplete="off" value="'+esc(rocOf(c.balDate))+'"><div class="hint" id="h-balDate"></div></div>'
+    +'<div class="fg"><label for="f-formDate">訂單日期（民國.月.日）</label><input class="rd" readonly id="f-formDate" inputmode="numeric" placeholder="115.12.05" autocomplete="off" value="'+esc(rocOf(c.formDate))+'"><div class="hint" id="h-formDate"></div></div></div>'+dtBlock('ling','安靈',c.lingDate,lt.ap,lt.time)+'</div>';
+  h+=dgrp;
   openSheet(h);sheetMode='edit';
   signSet={};var others=[];
   signersOf(c).forEach(function(n){if(SIGNERS.indexOf(n)>=0)signSet[n]=true;else others.push(n)});
@@ -971,7 +997,7 @@ function dval(id,label){var v=val(id);if(!v)return '';var iso=rocParse(v);if(!is
 function tval(key,label){
   var raw=val('f-'+key+'T'),t=normTime(raw),ap=val('f-'+key+'A');
   if(t===null){badFields.push(label+'時間');t=''}
-  if(t&&!ap)ap=apOfHour(+t.slice(0,2));
+  if(t)ap=apOfHour(+t.slice(0,2));
   return {time:t,ap:ap};
 }
 function posList(){
@@ -1002,6 +1028,9 @@ function collect(){
   return {
     status:($('#f-st-deal')&&$('#f-st-deal').checked)?'成交':($('#f-st-hold')&&$('#f-st-hold').checked)?'保留':'',
     holdUntil:($('#f-st-hold')&&$('#f-st-hold').checked)?dval('f-holdD','保留到期日'):'',
+    plans:Array.prototype.map.call(document.querySelectorAll('.plan:checked'),function(x){return x.value}),
+    tempPlace:($('.plan[value="暫放"]')&&$('.plan[value="暫放"]').checked)?val('f-tempPlace').toUpperCase():'',
+    lingKind:(($('.plan[value="安靈"]')&&$('.plan[value="安靈"]').checked)&&$('input[name=lingKind]:checked'))?$('input[name=lingKind]:checked').value:'',
     holder:val('f-holder'),
     deceased:val('f-deceased'),
     rel:relNorm(val('f-rel')),relDec:'',relHolder:'',
@@ -1041,6 +1070,41 @@ function relHint(){
   var el=$('#h-rel');if(!el)return;var v=relNorm(val('f-rel'));
   el.style.color='var(--jade)';el.textContent=v?(v.indexOf('.')<0?'顯示為：'+v+'（沒有「.」就不標★；點在誰的前面，誰就是權利人）':'顯示為：'+relShow(v)+'（★後面的是權利人）'):'';
 }
+function showPosRow(id){var r=$('#pr-'+id);if(r)r.style.display=''}
+function syncPosVis(){POS.forEach(function(p){var i=$('#'+p[2]);if(i&&i.value.trim())showPosRow(p[2])})}
+function syncPlans(){
+  var on=function(x){var e=$('.plan[value="'+x+'"]');return !!(e&&e.checked)};
+  var tp=$('#tpbox'),lk=$('#lkbox');if(tp)tp.style.display=on('暫放')?'':'none';if(lk)lk.style.display=on('安靈')?'':'none';
+  if(on('暫塔'))showPosRow('f-pos-q');
+  var lkv=$('input[name=lingKind]:checked');
+  if(on('暫牌')||(on('安靈')&&lkv&&lkv.value==='暫牌一年位置'))showPosRow('f-pos-c');
+}
+var calTarget=null,calY=0,calM=0,calSel='';
+function openCal(inp){
+  calTarget=inp;var iso=rocParse(inp.value);calSel=iso||'';var b=(iso||todayISO()).split('-');calY=+b[0];calM=+b[1];renderCal();
+}
+function renderCal(){
+  var d=$('#calpop');if(!d){d=document.createElement('div');d.id='calpop';document.body.appendChild(d)}
+  var first=new Date(calY,calM-1,1).getDay(),days=new Date(calY,calM,0).getDate(),t=todayISO(),g='';
+  for(var i=0;i<first;i++)g+='<span></span>';
+  for(var n=1;n<=days;n++){var iso=calY+'-'+String(calM).padStart(2,'0')+'-'+String(n).padStart(2,'0');g+='<button type="button" data-cal="d" data-d="'+iso+'" class="'+(iso===calSel?'sel ':'')+(iso===t?'today':'')+'">'+n+'</button>'}
+  d.innerHTML='<div class="cal-in"><div class="cal-h"><button type="button" data-cal="py">«</button><button type="button" data-cal="pm">‹</button><b>民國'+(calY-1911)+'年 '+calM+'月</b><button type="button" data-cal="nm">›</button><button type="button" data-cal="ny">»</button></div>'
+    +'<div class="cal-w">'+'日一二三四五六'.split('').map(function(x){return '<span>'+x+'</span>'}).join('')+'</div><div class="cal-g">'+g+'</div>'
+    +'<div class="cal-f"><button type="button" data-cal="today">今天</button><button type="button" data-cal="clear">清除</button><button type="button" data-cal="close">取消</button></div></div>';
+}
+function closeCal(){var d=$('#calpop');if(d)d.remove();calTarget=null}
+function calSet(iso){if(calTarget){calTarget.value=iso?rocOf(iso):'';calTarget.dispatchEvent(new Event('change',{bubbles:true}))}closeCal()}
+document.addEventListener('click',function(ev){
+  var t=ev.target;
+  if(t.id==='calpop'){closeCal();ev.stopPropagation();return}
+  var cb=t.closest&&t.closest('[data-cal]');
+  if(cb&&$('#calpop')&&$('#calpop').contains(cb)){
+    ev.stopPropagation();var a=cb.dataset.cal;
+    if(a==='d')calSet(cb.dataset.d);else if(a==='today')calSet(todayISO());else if(a==='clear')calSet('');else if(a==='close')closeCal();
+    else{if(a==='pm'){calM--;if(calM<1){calM=12;calY--}}else if(a==='nm'){calM++;if(calM>12){calM=1;calY++}}else if(a==='py')calY--;else if(a==='ny')calY++;renderCal()}
+    return}
+  if(t.classList&&t.classList.contains('rd')){ev.preventDefault();openCal(t)}
+},true);
 function refreshAllHints(){
   document.querySelectorAll('.pos').forEach(posHint);
   document.querySelectorAll('.rd').forEach(dateHint);
@@ -1058,7 +1122,7 @@ function recomputeFees(){
 }
 function setVal(id,v){var e=$('#'+id);if(e&&v!=null)e.value=v}
 function setDateField(prefix,iso,ap,time){
-  setVal(prefix+'D',rocOf(iso));var st=splitTime(time,ap);setVal(prefix+'A',st.ap);setVal(prefix+'T',st.time);
+  setVal(prefix+'D',rocOf(iso));var st=splitTime(time,ap);setVal(prefix+'A',st.ap);setVal(prefix+'T',st.time);var aw=$('#'+prefix+'Aw');if(aw)aw.style.display=st.time?'none':'';
 }
 function applyParsed(p){
   ['holder','deceased'].forEach(function(k){if(p[k])setVal('f-'+k,p[k])});
@@ -1067,7 +1131,7 @@ function applyParsed(p){
     var by={'塔位':[],'祿位':[],'永久牌位':[],'暫寄一年牌位':[],'暫寄一年塔位':[]},pr={tower:0,lotus:0,cardTemp:0},mg=0;
     p.codes.forEach(function(k){var kd=by[k.kind]?k.kind:'塔位';by[kd].push(k.code);
       if(kd==='塔位')pr.tower+=num(k.price);else if(kd==='永久牌位')pr.lotus+=num(k.price);else if(kd==='暫寄一年牌位')pr.cardTemp+=num(k.price);mg+=num(k.mgmt)});
-    POS.forEach(function(q){if(by[q[0]].length)setVal(q[2],by[q[0]].join(' '))});
+    POS.forEach(function(q){if(by[q[0]].length)setVal(q[2],by[q[0]].join(' '))});syncPosVis();
     if(pr.tower)setVal('fe-tower',toWan(pr.tower));if(pr.lotus)setVal('fe-lotus',toWan(pr.lotus));if(pr.cardTemp)setVal('fe-cardTemp',toWan(pr.cardTemp));
     if(mg)setVal('fe-mgmt',toWan(mg));
   }
@@ -1208,13 +1272,13 @@ function saveFile(name,data){
   dl.save({filename:name,data:data}).then(function(){toast('已儲存檔案')}).catch(function(e){if(!e||e.code!=='declined')toast('無法儲存檔案')});
 }
 function exportCSV(){
-  var head=['記錄時間','最後編輯','訂單日期','權利人','塔位位置','祿位位置','蓮位位置','暫牌一年位置','暫塔一年位置','往生菩薩','與權利人關係','安正','暫放','暫放方式','尾款日期','權利人身分證','火化證明','遷移證明','權狀','讓渡書'].concat(FEE_ITEMS.map(function(p){return p[1]+'(元)'})).concat(['折讓金額(元)','總金額(元)','訂金金額(元)','尾款金額(元)','尾款已收','權證已給','禮儀社/業務','簽案人','狀態','保留到期日','備註']);
+  var head=['記錄時間','最後編輯','訂單日期','權利人','塔位位置','祿位位置','蓮位位置','暫牌一年位置','暫塔一年位置','往生菩薩','與權利人關係','安正','暫放','暫放方式','尾款日期','權利人身分證','火化證明','遷移證明','權狀','讓渡書'].concat(FEE_ITEMS.map(function(p){return p[1]+'(元)'})).concat(['折讓金額(元)','總金額(元)','訂金金額(元)','尾款金額(元)','尾款已收','權證已給','禮儀社/業務','簽案人','狀態','保留到期日','辦理項目','暫放位置','備註']);
   var rows=cases.slice().sort(function(a,b){return sortKey(a)<sortKey(b)?1:-1}).map(function(c){
     var m=moneyCalc(c),F=feesOf(c),dc=c.docs||{};
     return [fmtDT(c.createdAt),(c.history&&c.history.length)?fmtDT(c.updatedAt):'',fmtDate(c.formDate),c.holder,codesOfKind(c,'塔位'),codesOfKind(c,'祿位'),codesOfKind(c,'永久牌位'),codesOfKind(c,'暫寄一年牌位'),codesOfKind(c,'暫寄一年塔位'),c.deceased,relText(c),fmtEv(c.burialDate,c.burialTime,c.burialAP),fmtEv(c.tempDate,c.tempTime,c.tempAP),c.tempMode||'',fmtDate(c.balDate)]
       .concat(DOCS.map(function(p){return docLine(c,p[0],p[1])}))
       .concat(FEE_ITEMS.map(function(p){return num(F[p[0]])}))
-      .concat([num(F.disc),m.total,num(F.down),m.balance,c.balancePaid?'是':'否',c.deedGiven?'是':'否',[c.funeral,c.sales].filter(Boolean).join('.'),signerOf(c),c.status||'',fmtDate(c.holdUntil),c.notes]).map(csvCell).join(',');
+      .concat([num(F.disc),m.total,num(F.down),m.balance,c.balancePaid?'是':'否',c.deedGiven?'是':'否',[c.funeral,c.sales].filter(Boolean).join('.'),signerOf(c),c.status||'',fmtDate(c.holdUntil),(c.plans||[]).join('+'),c.tempPlace||'',c.notes]).map(csvCell).join(',');
   });
     saveFile('案件記錄_'+stamp()+'.csv','﻿'+[head.join(',')].concat(rows).join('\r\n'));
 }
@@ -1267,9 +1331,12 @@ document.addEventListener('click',function(ev){
     case 'tgl':{var c=byId(curId);if(c){var n=Object.assign({},c);n[el.dataset.f]=!n[el.dataset.f];n.history=(c.history||[]).concat([{t:new Date().toISOString(),c:changedLabels(c,n)}]).slice(-50);saveCase(n)}break}
     case 'pickphoto':{if(!assets){toast('目前無法上傳照片（需要有編輯權限的帳號）');break}var pf=$('#f-photo');if(pf)pf.click();break}
     case 'sign':{var sv2=el.dataset.v;if(sv2==='其他'){var so0=$('#f-signother');if(signOtherOn&&so0)signOther=so0.value;signOtherOn=!signOtherOn}else signSet[sv2]=!signSet[sv2];paintSigner();if(sv2==='其他'&&signOtherOn){var so=$('#f-signother');if(so)so.focus()}break}
+    case 'posadd':{var pm=$('#posmenu');if(pm)pm.hidden=!pm.hidden;break}
+    case 'posshow':{showPosRow(el.dataset.k);var pm2=$('#posmenu');if(pm2)pm2.hidden=true;var ii=$('#'+el.dataset.k);if(ii)ii.focus();break}
     case 'cleardate':{
       var gm={temp:['f-tempD','f-tempA','f-tempT','f-tempMode'],ling:['f-lingD','f-lingA','f-lingT'],bur:['f-burD','f-burA','f-burT'],sign:['f-signD','f-signA','f-signT']}[el.dataset.g];
       if(gm){gm.forEach(function(x){setVal(x,'')});var hh=$('#h-'+gm[0]);if(hh)hh.textContent=''}
+      var cw=$('#f-'+el.dataset.g+'Aw');if(cw)cw.style.display='';
       toast('已清除，按儲存後生效');break}
     case 'lightbox':openLightbox();navPush('photo');break;
     case 'lbclose':closeTop();break;
@@ -1320,6 +1387,8 @@ document.addEventListener('change',function(ev){
   if(t.classList&&t.classList.contains('doc-on')){var dn=$('.doc-n[data-k="'+t.dataset.k+'"]');if(dn){if(t.checked&&!dn.value.trim())dn.value='缺';else if(!t.checked)dn.value=''}}
   if(t.classList&&t.classList.contains('tm')){var nt=normTime(t.value);if(nt===null){t.value=t.value}else{t.value=nt;var key=t.id.replace(/^f-|T$/g,'');var ae=$('#f-'+key+'A');if(nt&&ae&&!ae.value)ae.value=apOfHour(+nt.slice(0,2))}}
   if(t.classList&&t.classList.contains('rd')){var iso=rocParse(t.value);if(iso)t.value=rocOf(iso);dateHint(t)}
+  if(t.classList&&(t.classList.contains('plan')||t.name==='lingKind'))syncPlans();
+  if(t.classList&&t.classList.contains('tm')){var kk=t.id.replace(/^f-|T$/g,''),aw=$('#f-'+kk+'Aw');if(aw)aw.style.display=t.value.trim()?'none':''}
   if(t.id==='f-st-deal'||t.id==='f-st-hold'){
     if(t.checked){var ot=$(t.id==='f-st-deal'?'#f-st-hold':'#f-st-deal');if(ot)ot.checked=false}
     var hb=$('#holdbox');if(hb)hb.style.display=($('#f-st-hold')&&$('#f-st-hold').checked)?'':'none';
