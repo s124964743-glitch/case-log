@@ -1088,9 +1088,12 @@ function syncPlans(){
   var on=function(x){var e=$('.plan[value="'+x+'"]');return !!(e&&e.checked)};
   var tk=$('#tkbox'),tkv=$('input[name=tempKind]:checked');if(tk)tk.style.display=on('暫放')?'':'none';
   var tp=$('#tpbox'),lk=$('#lkbox');if(tp)tp.style.display=(on('暫放')&&tkv&&tkv.value==='暫放區')?'':'none';if(lk)lk.style.display=on('安靈')?'':'none';
-  if(on('暫塔'))showPosRow('f-pos-q');
   var lkv=$('input[name=lingKind]:checked');
-  if(on('暫牌')||(on('安靈')&&lkv&&lkv.value==='暫牌一年位置'))showPosRow('f-pos-c');
+  var need={'f-pos-q':on('暫塔'),'f-pos-c':on('暫牌')||(on('安靈')&&!!lkv&&lkv.value==='暫牌一年位置')};
+  Object.keys(need).forEach(function(id){
+    var r=$('#pr-'+id),i=$('#'+id);if(!r)return;
+    r.style.display=(need[id]||(i&&i.value.trim())||r.dataset.manual==='1')?'':'none';
+  });
 }
 var calTarget=null,calY=0,calM=0,calSel='';
 function openCal(inp){
@@ -1346,7 +1349,7 @@ document.addEventListener('click',function(ev){
     case 'pickphoto':{if(!assets){toast('目前無法上傳照片（需要有編輯權限的帳號）');break}var pf=$('#f-photo');if(pf)pf.click();break}
     case 'sign':{var sv2=el.dataset.v;if(sv2==='其他'){var so0=$('#f-signother');if(signOtherOn&&so0)signOther=so0.value;signOtherOn=!signOtherOn}else signSet[sv2]=!signSet[sv2];paintSigner();if(sv2==='其他'&&signOtherOn){var so=$('#f-signother');if(so)so.focus()}break}
     case 'posadd':{var pm=$('#posmenu');if(pm)pm.hidden=!pm.hidden;break}
-    case 'posshow':{showPosRow(el.dataset.k);var pm2=$('#posmenu');if(pm2)pm2.hidden=true;var ii=$('#'+el.dataset.k);if(ii)ii.focus();break}
+    case 'posshow':{showPosRow(el.dataset.k);var prw=$('#pr-'+el.dataset.k);if(prw)prw.dataset.manual='1';var pm2=$('#posmenu');if(pm2)pm2.hidden=true;var ii=$('#'+el.dataset.k);if(ii)ii.focus();break}
     case 'cleardate':{
       var gm={temp:['f-tempD','f-tempA','f-tempT'],ling:['f-lingD','f-lingA','f-lingT'],bur:['f-burD','f-burA','f-burT'],sign:['f-signD','f-signA','f-signT']}[el.dataset.g];
       if(gm){gm.forEach(function(x){setVal(x,'')});var hh=$('#h-'+gm[0]);if(hh)hh.textContent=''}
